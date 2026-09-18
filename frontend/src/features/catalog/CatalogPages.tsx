@@ -34,12 +34,12 @@ export function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
       if (Number(video.dataset.slideIndex) !== activeIndex) video.pause()
     })
   }, [activeIndex])
-  return <section className="relative isolate min-h-[460px] overflow-hidden bg-slate-900 sm:min-h-[560px]" aria-label={t('featured')}>
-    <div className="flex min-h-[460px] transition-transform duration-700 ease-out motion-reduce:transition-none sm:min-h-[560px]" style={{ transform: `translateX(-${activeIndex * 100}%)` }} aria-live="polite">
+  return <section className="relative isolate min-h-[420px] overflow-hidden bg-slate-900 sm:min-h-[520px]" aria-label={t('featured')}>
+    <div className="flex min-h-[420px] transition-transform duration-700 ease-out motion-reduce:transition-none sm:min-h-[520px]" style={{ transform: `translateX(-${activeIndex * 100}%)` }} aria-live="polite">
       {movies.map((movie, index) => <article className="relative min-w-full" key={movie.id} aria-hidden={index !== activeIndex} inert={index !== activeIndex}>
         {movie.movieId ? <>
         {movie.mediaType === 'VIDEO' && movie.trailerUrl ? <video data-home-banner-video data-slide-index={index} className="absolute inset-y-0 right-0 h-full w-[62%] object-contain object-right sm:w-[48%] lg:w-[40%]" src={movie.trailerUrl} poster={movie.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')}: ${movie.movieTitle}`} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} /> : <img className="absolute inset-y-0 right-0 h-full w-[62%] object-contain object-right sm:w-[48%] lg:w-[40%]" src={movie.imageUrl} alt="" aria-hidden="true" loading={index === 0 ? 'eager' : 'lazy'} />}
-        <div className="relative z-10 mx-auto flex min-h-[460px] max-w-7xl items-end px-4 pb-16 pt-12 sm:min-h-[560px] sm:items-center sm:px-6 sm:pb-24 lg:px-8">
+          <div className="relative z-10 mx-auto flex min-h-[420px] max-w-7xl items-end px-4 pb-16 pt-12 sm:min-h-[520px] sm:items-center sm:px-6 sm:pb-24 lg:px-8">
           <div className="max-w-[min(90vw,540px)] drop-shadow-md"><p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">{t('featured')}</p><h1 className="mt-3 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-3xl font-bold leading-[1.08] text-white sm:text-5xl">{movie.movieTitle}</h1><p className="mt-4 text-sm font-medium text-white/85 sm:text-base">{movie.ageRating} · {t('minutes', { count: movie.durationMinutes })}</p><Link className="mt-7 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-white shadow-sm hover:bg-primary-hover" to={`/movies/${movie.movieId}`}>{t('bookNow')}</Link></div>
         </div>
         </> : <img className="absolute inset-0 h-full w-full object-contain" src={movie.imageUrl} alt={movie.altText ?? t('bannerPromotion')} loading={index === 0 ? 'eager' : 'lazy'} />}
@@ -94,7 +94,7 @@ export function HomePage() {
   const featured = banners.kind === 'loaded' && banners.data.length > 0
   return <main className="bg-background pb-16">
     {featured && <FeaturedHero movies={banners.data} />}
-    {banners.kind === 'loading' && <div className="h-[460px] animate-pulse bg-slate-200 sm:h-[560px]" />}
+    {banners.kind === 'loading' && <div className="h-[420px] animate-pulse bg-slate-200 sm:h-[520px]" />}
     {banners.kind === 'error' && <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8"><ErrorBlock retry={load} /></div>}
     <QuickBooking overlapHero={Boolean(featured)} /><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <Section title={t('nowShowing')} to="/movies?status=NOW_SHOWING">{nowShowing.kind === 'loading' ? <MovieSkeletons /> : nowShowing.kind === 'error' ? <ErrorBlock retry={load} /> : nowShowing.data.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{nowShowing.data.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div> : <p className="rounded-xl border border-border bg-surface p-5 text-text-secondary">{t('noNowShowing')}</p>}</Section>

@@ -24,7 +24,7 @@ export function AgeAdvisory({ rating, birthDate, at, compact = false }: { rating
   if (!requiredAge) return null
   const age = birthDate ? ageOn(birthDate, at) : null
   const below = age !== null && age < Number(requiredAge)
-  return <aside className={`rounded-xl border p-4 text-sm ${below ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-border bg-slate-50 text-text-secondary'}`} aria-label="Lưu ý độ tuổi" aria-live="polite">
+  return <aside className={`rounded-xl border p-4 text-sm ${below ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-amber-200 bg-amber-50 text-amber-950'}`} aria-label="Lưu ý độ tuổi" aria-live="polite">
     <p className="font-semibold">Phim {rating}: dành cho người xem từ {requiredAge} tuổi</p>
     {below ? <p className="mt-1">Theo ngày sinh trong hồ sơ, bạn chưa đủ {requiredAge} tuổi {compact ? 'vào ngày chiếu.' : 'vào thời điểm này.'} Vui lòng kiểm tra độ tuổi của từng người dùng vé trước khi mua.</p>
       : age === null ? <p className="mt-1">Chưa có ngày sinh trong hồ sơ. Vui lòng kiểm tra độ tuổi của từng người xem.</p>

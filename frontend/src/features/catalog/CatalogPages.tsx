@@ -117,7 +117,7 @@ export function MovieDetailPage() {
         </dl>}
         <h2 className="mt-7 text-xl font-semibold">{t('synopsis')}</h2>
         <p className="mt-2 whitespace-pre-line leading-7 text-text-secondary">{movie.description || t('synopsisPending')}</p>
-        <div className="mt-8 flex flex-wrap gap-3"><a className="inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-white hover:bg-primary-hover" href="#lich-chieu">{t('chooseShowtime')}</a>{movie.trailerUrl && <a className="inline-flex min-h-11 items-center rounded-lg border border-primary px-5 font-semibold text-primary hover:bg-primary-soft" href={movie.trailerUrl} target="_blank" rel="noreferrer">{t('trailer')}</a>}</div>
+        {movie.trailerUrl && <div className="mt-8 flex flex-wrap gap-3"><a className="inline-flex min-h-11 items-center rounded-lg border border-primary px-5 font-semibold text-primary hover:bg-primary-soft" href={movie.trailerUrl} target="_blank" rel="noreferrer">{t('trailer')}</a></div>}
       </div>
     </article>
     <MovieShowtimes movieId={movie.id} />

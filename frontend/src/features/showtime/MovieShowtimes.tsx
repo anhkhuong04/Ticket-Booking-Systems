@@ -58,7 +58,7 @@ export function MovieShowtimes({ movieId }: { movieId: string }) {
     return [...result.values()]
   }, [showtimes])
 
-  return <section id="lich-chieu" aria-labelledby="showtime-heading" className="mx-auto mt-12 max-w-5xl scroll-mt-24 px-4 pb-12 sm:px-6 lg:px-8">
+  return <section id="lich-chieu" aria-labelledby="showtime-heading" className="mx-auto mt-12 max-w-7xl scroll-mt-24 px-4 pb-12 sm:px-6 lg:px-8">
     <h2 id="showtime-heading" className="text-2xl font-bold">Lịch chiếu</h2>
     <p className="mt-1 text-sm text-text-secondary">Các suất đang mở bán · Giờ Việt Nam (GMT+7). Giá hiển thị là giá thấp nhất, tùy loại ghế.</p>
     {availabilityError ? <p role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">Không thể tải lịch chiếu. <button className="font-semibold underline" onClick={() => setAvailabilityRetry((value) => value + 1)}>Thử lại</button></p>

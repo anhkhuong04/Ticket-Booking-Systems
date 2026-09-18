@@ -16,6 +16,7 @@ function renderShell() {
       <Route path="/" element={<h1>Trang chủ</h1>} />
       <Route path="/me" element={<h1>Trang tài khoản</h1>} />
       <Route path="/admin" element={<h1>Trang quản trị</h1>} />
+      <Route path="/movies" element={<h1>Danh sách phim</h1>} />
     </Route>
   </Routes></MemoryRouter>)
 }
@@ -33,9 +34,9 @@ describe('CustomerShell', () => {
     renderShell()
 
     expect(screen.queryByRole('link', { name: 'Đăng nhập' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText('Tài khoản'))
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/me')
-    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+    fireEvent.click(screen.getAllByText('Tài khoản')[0])
+    expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('href', '/me')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đăng xuất' })[0])
     expect(logout).toHaveBeenCalledOnce()
   })
 
@@ -43,17 +44,25 @@ describe('CustomerShell', () => {
     mockedUseAuth.mockReturnValue({ user: { id: 'admin-1', email: 'admin@lak.vn', fullName: 'Quản trị viên', roles: ['SUPER_ADMIN'] }, ready: true, login: vi.fn(), register: vi.fn(), logout, updateDisplayName: vi.fn() })
     renderShell()
 
-    fireEvent.click(screen.getByText('Tài khoản'))
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/admin')
+    fireEvent.click(screen.getAllByText('Tài khoản')[0])
+    expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('href', '/admin')
   })
 
   it('changes the customer navigation to English and remembers the choice', async () => {
     renderShell()
-    fireEvent.click(screen.getByText('Ngôn ngữ'))
-    fireEvent.click(screen.getByRole('button', { name: 'English' }))
+    fireEvent.click(screen.getAllByText('Ngôn ngữ')[0])
+    fireEvent.click(screen.getAllByRole('button', { name: 'English' })[0])
 
-    expect(await screen.findByRole('link', { name: 'Movies' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Movies' })[0]).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('en')
+  })
+
+  it('uses the header search to open the movie catalog', () => {
+    renderShell()
+    const search = screen.getAllByRole('searchbox')[0]
+    fireEvent.change(search, { target: { value: 'Dune' } })
+    fireEvent.submit(search.closest('form')!)
+    expect(screen.getByRole('heading', { name: 'Danh sách phim' })).toBeInTheDocument()
   })
 })

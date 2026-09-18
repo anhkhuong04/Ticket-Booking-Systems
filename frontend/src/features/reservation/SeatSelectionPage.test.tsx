@@ -81,7 +81,7 @@ describe('SeatSelectionPage', () => {
     await user.click(await screen.findByRole('button', { name: /B1/i }))
     expect(screen.getByRole('button', { name: /B2.*đang chọn/i })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Giữ ghế' }))
+    await user.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0])
     expect(mockedCreateHold).toHaveBeenCalledWith('showtime-1', ['couple-1', 'couple-2'], expect.any(String))
   })
 
@@ -96,7 +96,7 @@ describe('SeatSelectionPage', () => {
     </Routes></MemoryRouter>)
 
     await user.click(await screen.findByRole('button', { name: /A1/i }))
-    await user.click(screen.getByRole('button', { name: 'Giữ ghế' }))
+    await user.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0])
     const voucherInput = await screen.findByRole('textbox')
     await user.type(voucherInput, 'save50')
     expect(voucherInput).toHaveValue('save50')
@@ -124,7 +124,7 @@ describe('SeatSelectionPage', () => {
     </Routes></MemoryRouter>)
 
     await user.click(await screen.findByRole('button', { name: /A1/i }))
-    await user.click(screen.getByRole('button', { name: 'Giữ ghế' }))
+    await user.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0])
     await user.type(await screen.findByRole('textbox'), 'save50')
     await user.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }))
     expect(mockedCheckout).toHaveBeenCalledWith('hold-1', expect.any(String), 'SAVE50')
@@ -151,7 +151,7 @@ describe('SeatSelectionPage', () => {
     </Routes></MemoryRouter>)
 
     await user.click(await screen.findByRole('button', { name: /A1/i }))
-    await user.click(screen.getByRole('button', { name: /Giữ ghế/i }))
+    await user.click(screen.getAllByRole('button', { name: /Giữ ghế/i })[0])
     expect(await screen.findByRole('alert')).toHaveTextContent(/vừa được/i)
     await waitFor(() => expect(mockedSeatMap).toHaveBeenCalledTimes(2))
 

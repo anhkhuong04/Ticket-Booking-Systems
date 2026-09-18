@@ -29,7 +29,7 @@ describe('CheckoutPage', () => {
 
     expect(await screen.findByText(/Mã đặt vé: LAK-1/)).toBeInTheDocument()
     expect(screen.getByText('A1')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Thanh toán 180.000/ })).toBeEnabled()
+    expect(screen.getAllByRole('button', { name: /Thanh toán 180.000/ })[0]).toBeEnabled()
   })
 
   it('continues counting down from the received server deadline', async () => {

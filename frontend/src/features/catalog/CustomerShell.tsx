@@ -1,5 +1,5 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { ChevronDown, LayoutDashboard, LogOut, Search, UserRound, ReceiptText } from 'lucide-react'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { ChevronDown, LayoutDashboard, LogOut, Search, UserRound, ReceiptText, Menu } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import '../../i18n'
 import { useAuth } from '../auth/AuthProvider'
@@ -19,13 +19,20 @@ function dashboardPath(roles: string[]): string {
 type FooterItemProps = { label: string; to?: string }
 
 function FooterItem({ label, to }: FooterItemProps) {
-  const className = 'text-left text-xs leading-5 text-text-secondary transition-colors hover:text-primary'
-  return to ? <Link className={className} to={to}>{label}</Link> : <span className={`${className} cursor-default`}>{label}</span>
+  const className = 'text-left text-xs leading-5 text-text-secondary'
+  return to ? <Link className={`${className} transition-colors hover:text-primary`} to={to}>{label}</Link> : <span className={className}>{label}</span>
 }
 
 export function CustomerShell() {
   const { user, logout } = useAuth()
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const searchMovies = (form: HTMLFormElement) => {
+    const query = String(new FormData(form).get('q') ?? '').trim()
+    navigate(`/movies${query ? `?q=${encodeURIComponent(query)}` : ''}`)
+    form.reset()
+    form.closest('details')?.removeAttribute('open')
+  }
   const footerGroups: Array<{ title: string; items: FooterItemProps[] }> = [
     { title: t('explore'), items: [{ label: t('nowShowing'), to: '/movies?status=NOW_SHOWING' }, { label: t('comingSoon'), to: '/movies?status=COMING_SOON' }, { label: t('cinemas'), to: '/cinemas' }, { label: t('offers') }] },
     { title: t('support'), items: [{ label: t('faq') }, { label: t('terms') }, { label: t('privacy') }, { label: t('contact') }] },
@@ -42,19 +49,38 @@ export function CustomerShell() {
               className="h-12 w-auto object-contain sm:h-14"
             />
           </Link>
-          <div className="flex flex-1 items-center gap-4">
+          <div className="hidden flex-1 items-center gap-4 md:flex">
             <NavLink className={linkClass} to="/movies">{t('movies')}</NavLink>
             <NavLink className={linkClass} to="/cinemas">{t('cinemas')}</NavLink>
           </div>
-          <div className="relative hidden min-w-0 flex-1 md:block md:max-w-md" role="search">
+          <form className="relative hidden min-w-0 flex-1 md:block md:max-w-md" role="search" onSubmit={(event) => { event.preventDefault(); searchMovies(event.currentTarget) }}>
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={18} aria-hidden="true" />
-            <input type="search" aria-label={t('searchLabel')} placeholder={t('search')} className="min-h-10 w-full rounded-full border border-border bg-background py-2 pl-10 pr-4 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/15" />
+            <input name="q" type="search" aria-label={t('searchMovie')} placeholder={t('searchMovie')} className="min-h-11 w-full rounded-full border border-border bg-background py-2 pl-10 pr-4 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/15" />
+          </form>
+          <div className="hidden md:block"><LanguageSwitcher /></div>
+          <div className="ml-auto flex items-center gap-1 md:hidden">
+            <details className="group relative">
+              <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden" aria-label={t('searchLabel')}><Search size={21} /></summary>
+              <form role="search" onSubmit={(event) => { event.preventDefault(); searchMovies(event.currentTarget) }} className="absolute right-0 top-full z-30 mt-2 flex w-[min(90vw,22rem)] gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg">
+                <input name="q" type="search" aria-label={t('searchMovie')} placeholder={t('searchMovie')} className="min-w-0 flex-1 rounded-lg border border-border px-3" />
+                <button className="min-h-11 rounded-lg bg-primary px-3 font-semibold text-white">{t('apply')}</button>
+              </form>
+            </details>
+            {user && <Link to="/me/tickets" aria-label={t('myTickets')} className="grid size-11 place-items-center rounded-lg text-text-primary focus-visible:outline-2 focus-visible:outline-primary"><ReceiptText size={21} /></Link>}
+            <details className="group relative">
+              <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden" aria-label={t('account')}><Menu size={22} /></summary>
+              <div className="absolute right-0 top-full z-30 mt-2 flex w-52 flex-col rounded-xl border border-border bg-surface p-2 shadow-lg">
+                <Link className="rounded-lg px-3 py-3 text-sm font-semibold" to="/movies">{t('movies')}</Link>
+                <Link className="rounded-lg px-3 py-3 text-sm font-semibold" to="/cinemas">{t('cinemas')}</Link>
+                {user ? <><Link className="rounded-lg px-3 py-3 text-sm font-semibold" to={dashboardPath(user.roles)}>Dashboard</Link><button className="px-3 py-3 text-left text-sm font-semibold" onClick={() => void logout()}>{t('signOut')}</button></> : <Link className="rounded-lg px-3 py-3 text-sm font-semibold" to="/login">{t('signIn')}</Link>}
+                <LanguageSwitcher />
+              </div>
+            </details>
           </div>
-          <LanguageSwitcher />
           {user ? (
             <>
-              <NavLink className={linkClass} to="/me/tickets">{t('myTickets')}</NavLink>
-              <details className="group relative">
+              <NavLink className={`${linkClass({ isActive: false })} hidden md:block`} to="/me/tickets">{t('myTickets')}</NavLink>
+              <details className="group relative hidden md:block">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-2 text-sm font-semibold text-text-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                   <span className="grid size-7 place-items-center rounded-full bg-primary text-white" aria-hidden="true"><UserRound size={17} /></span>
                   <span>{t('account')}</span>
@@ -68,7 +94,7 @@ export function CustomerShell() {
               </details>
             </>
           ) : (
-            <Link className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover" to="/login">{t('signIn')}</Link>
+            <Link className="hidden min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-semibold text-white hover:bg-primary-hover md:inline-flex" to="/login">{t('signIn')}</Link>
           )}
         </nav>
       </header>
@@ -81,7 +107,7 @@ export function CustomerShell() {
         />
       </div>
       <footer className="border-t border-border bg-surface">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.25fr_1fr_1fr_1.4fr_1.2fr] lg:gap-10 lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.4fr] lg:gap-10 lg:px-8">
           <div>
             <Link to="/" className="inline-flex items-center" aria-label={`LAK Cinema - ${t('home')}`}>
               <img src={logo} alt="LAK Cinema" className="h-16 w-auto object-contain sm:h-20" />
@@ -101,19 +127,8 @@ export function CustomerShell() {
 
           <div>
             <h2 className="text-sm font-semibold text-text-primary">{t('connect')}</h2>
-            <div className="mt-3 flex gap-2" aria-label={t('connect')}>
-              {['F', 'I', 'Y'].map((label) => <button key={label} type="button" disabled aria-label={`${t('connect')} ${label} (${t('comingUpdate')})`} className="grid h-11 w-11 place-items-center rounded-full border border-border text-sm font-semibold text-text-secondary disabled:cursor-not-allowed disabled:opacity-60">{label}</button>)}
-            </div>
             <p className="mt-4 text-xs font-semibold text-text-primary">Hotline: <a className="font-normal text-text-secondary hover:text-primary" href="tel:1900636548">1900 636 548</a></p>
             <p className="mt-1 text-xs font-semibold text-text-primary">Email: <a className="font-normal text-text-secondary hover:text-primary" href="mailto:hotro@lak.com">hotro@lak.com</a></p>
-          </div>
-
-          <div>
-            <h2 className="text-sm font-semibold text-text-primary">{t('downloadApp')}</h2>
-            <div className="mt-3 flex flex-wrap gap-2 lg:flex-col lg:items-start">
-              <button type="button" disabled aria-label="Tải LAK trên App Store (sắp cập nhật)" className="min-h-11 rounded-lg bg-slate-950 px-3 py-2 text-left text-white disabled:cursor-not-allowed disabled:opacity-60"><span className="block text-[9px] uppercase tracking-wide text-slate-300">Download on the</span><span className="block text-sm font-semibold leading-4">App Store</span></button>
-              <button type="button" disabled aria-label="Tải LAK trên Google Play (sắp cập nhật)" className="min-h-11 rounded-lg bg-slate-950 px-3 py-2 text-left text-white disabled:cursor-not-allowed disabled:opacity-60"><span className="block text-[9px] uppercase tracking-wide text-slate-300">Get it on</span><span className="block text-sm font-semibold leading-4">Google Play</span></button>
-            </div>
           </div>
         </div>
       </footer>

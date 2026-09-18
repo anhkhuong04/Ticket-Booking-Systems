@@ -98,11 +98,11 @@ export function MovieDetailPage() {
   const { t, i18n } = useTranslation()
   const { movieId = '' } = useParams(); const [state, setState] = useState<LoadState<MovieDetail>>({ kind: 'loading' })
   const load = useCallback(() => { setState({ kind: 'loading' }); void getMovie(movieId).then((data) => setState({ kind: 'loaded', data }), () => setState({ kind: 'error' })) }, [movieId]); useEffect(load, [load])
-  if (state.kind === 'loading') return <main className="min-h-screen bg-background p-6"><div className="mx-auto h-96 max-w-5xl animate-pulse rounded-2xl bg-slate-200" /></main>
+  if (state.kind === 'loading') return <main className="min-h-screen bg-background py-8 sm:py-12"><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="h-96 animate-pulse rounded-2xl bg-slate-200" /></div></main>
   if (state.kind === 'error') return <main className="min-h-screen bg-background p-6"><div className="mx-auto max-w-md"><ErrorBlock retry={load} /></div></main>
   const movie = state.data
   return <main className="min-h-screen bg-background py-8 sm:py-12">
-    <article className="mx-auto grid max-w-5xl gap-8 px-4 sm:grid-cols-[280px_1fr] sm:px-6 lg:px-8">
+    <article className="mx-auto grid max-w-7xl gap-8 px-4 sm:grid-cols-[280px_1fr] sm:px-6 lg:px-8">
       <div className="overflow-hidden rounded-xl border border-border bg-surface"><MoviePoster movie={movie} priority /></div>
       <div>
         <Link to="/movies" className="text-sm font-semibold text-primary hover:underline">← {t('allMovies')}</Link>

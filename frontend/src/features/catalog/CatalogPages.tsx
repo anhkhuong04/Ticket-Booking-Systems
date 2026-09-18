@@ -17,15 +17,24 @@ function MoviePoster({ movie, priority = false }: { movie: Movie; priority?: boo
   return <img className="aspect-[2/3] w-full object-cover" src={movie.posterUrl} alt={`${t('movies')} ${movie.title}`} loading={priority ? 'eager' : 'lazy'} />
 }
 
-function FeaturedHero({ movie }: { movie: Movie }) {
+function FeaturedHero({ movies }: { movies: Movie[] }) {
   const { t } = useTranslation()
-  return <section className="relative isolate min-h-[360px] overflow-hidden bg-slate-900 sm:min-h-[430px]">
-    {movie.posterUrl && <img className="absolute inset-0 size-full object-cover object-center" src={movie.posterUrl} alt="" aria-hidden="true" loading="eager" />}
-    <div className="absolute inset-0 bg-gradient-to-r from-white via-white/90 to-slate-900/25 sm:via-white/80" />
-    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/30 via-transparent to-transparent" />
-    <div className="relative mx-auto flex min-h-[360px] max-w-7xl items-center px-4 pb-24 pt-12 sm:min-h-[430px] sm:px-6 sm:pb-32 lg:px-8">
-      <div className="max-w-xl"><p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">{t('featured')}</p><h1 className="mt-3 text-4xl font-bold leading-[1.08] text-text-primary sm:text-5xl">{movie.title}</h1><p className="mt-4 text-sm font-medium text-text-secondary sm:text-base">{movie.ageRating} · {movie.genres.join(' · ')} · {t('minutes', { count: movie.durationMinutes })}</p><Link className="mt-7 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-white shadow-sm hover:bg-primary-hover" to={`/movies/${movie.id}`}>{t('bookNow')}</Link></div>
+  const [activeIndex, setActiveIndex] = useState(0)
+  useEffect(() => {
+    if (movies.length < 2) return
+    const timer = window.setInterval(() => setActiveIndex((index) => (index + 1) % movies.length), 7000)
+    return () => window.clearInterval(timer)
+  }, [movies.length])
+  return <section className="relative isolate min-h-[460px] overflow-hidden bg-slate-900 sm:min-h-[560px]" aria-label={t('featured')}>
+    <div className="flex min-h-[460px] transition-transform duration-700 ease-out motion-reduce:transition-none sm:min-h-[560px]" style={{ transform: `translateX(-${activeIndex * 100}%)` }} aria-live="polite">
+      {movies.map((movie, index) => <article className="relative min-w-full" key={movie.id} aria-hidden={index !== activeIndex}>
+        {movie.posterUrl && <img className="absolute inset-0 size-full object-cover object-center" src={movie.posterUrl} alt="" aria-hidden="true" loading={index === 0 ? 'eager' : 'lazy'} />}
+        <div className="relative mx-auto flex min-h-[460px] max-w-7xl items-end px-4 pb-16 pt-12 sm:min-h-[560px] sm:items-center sm:px-6 sm:pb-24 lg:px-8">
+          <div className="max-w-xl rounded-2xl bg-white/90 p-5 shadow-xl sm:p-7"><p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">{t('featured')}</p><h1 className="mt-3 text-4xl font-bold leading-[1.08] text-text-primary sm:text-5xl">{movie.title}</h1><p className="mt-4 text-sm font-medium text-text-secondary sm:text-base">{movie.ageRating} · {movie.genres.join(' · ')} · {t('minutes', { count: movie.durationMinutes })}</p><Link className="mt-7 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-white shadow-sm hover:bg-primary-hover" to={`/movies/${movie.id}`}>{t('bookNow')}</Link></div>
+        </div>
+      </article>)}
     </div>
+    {movies.length > 1 && <div className="absolute inset-x-0 bottom-5 z-10 flex items-center justify-center gap-2"><button type="button" className="grid size-11 place-items-center rounded-full bg-white/90 text-lg font-bold text-text-primary shadow focus-visible:outline-2 focus-visible:outline-primary" aria-label={t('previousSlide')} onClick={() => setActiveIndex((index) => (index - 1 + movies.length) % movies.length)}>‹</button>{movies.map((movie, index) => <button type="button" key={movie.id} className={`size-3 rounded-full border border-white ${index === activeIndex ? 'bg-primary' : 'bg-white/70'}`} aria-label={t('slideOf', { index: index + 1, total: movies.length })} aria-current={index === activeIndex ? 'true' : undefined} onClick={() => setActiveIndex(index)} />)}<button type="button" className="grid size-11 place-items-center rounded-full bg-white/90 text-lg font-bold text-text-primary shadow focus-visible:outline-2 focus-visible:outline-primary" aria-label={t('nextSlide')} onClick={() => setActiveIndex((index) => (index + 1) % movies.length)}>›</button></div>}
   </section>
 }
 
@@ -71,8 +80,8 @@ export function HomePage() {
   useEffect(load, [load])
   const featured = nowShowing.kind === 'loaded' ? nowShowing.data[0] : null
   return <main className="bg-background pb-16">
-    {featured && <FeaturedHero movie={featured} />}
-    {nowShowing.kind === 'loading' && <div className="h-[360px] animate-pulse bg-slate-200 sm:h-[430px]" />}
+    {featured && <FeaturedHero movies={nowShowing.kind === 'loaded' ? nowShowing.data.slice(0, 4) : []} />}
+    {nowShowing.kind === 'loading' && <div className="h-[460px] animate-pulse bg-slate-200 sm:h-[560px]" />}
     <QuickBooking overlapHero={Boolean(featured)} /><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <Section title={t('nowShowing')} to="/movies?status=NOW_SHOWING">{nowShowing.kind === 'loading' ? <MovieSkeletons /> : nowShowing.kind === 'error' ? <ErrorBlock retry={load} /> : nowShowing.data.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{nowShowing.data.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div> : <p className="rounded-xl border border-border bg-surface p-5 text-text-secondary">{t('noNowShowing')}</p>}</Section>
     <Section title={t('comingSoon')} to="/movies?status=COMING_SOON">{comingSoon.kind === 'loading' ? <MovieSkeletons /> : comingSoon.kind === 'error' ? <ErrorBlock retry={load} /> : comingSoon.data.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{comingSoon.data.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div> : <p className="rounded-xl border border-border bg-surface p-5 text-text-secondary">{t('noComingSoon')}</p>}</Section>

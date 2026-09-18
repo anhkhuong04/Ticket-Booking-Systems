@@ -11,9 +11,9 @@ import logo from '../../assets/logo-banners/logo.png'
 function AuthCard({ title, children, loginLayout = false }: { title: string; children: React.ReactNode; loginLayout?: boolean }) {
   const { t } = useTranslation()
   if (loginLayout) {
-    return <main className="relative flex min-h-screen items-center justify-end overflow-hidden bg-slate-950 bg-cover bg-center bg-no-repeat p-4 sm:p-8 lg:p-12" style={{ backgroundImage: "url('/posters/bg-login.png')" }}>
+    return <main className="relative flex min-h-screen items-center justify-end overflow-hidden bg-slate-950 bg-cover bg-center bg-no-repeat p-4 sm:p-8 lg:p-12" style={{ backgroundImage: "url('/posters/now_showing/bg-login.png')" }}>
       <div className="absolute inset-0 bg-slate-950/25" aria-hidden="true" />
-      <section className="relative w-full max-w-[472px] rounded-2xl border border-white/60 bg-white/95 px-6 py-6 shadow-2xl backdrop-blur-sm sm:px-10 sm:py-8 lg:mr-[5vw]">
+      <section className="relative w-full max-w-[472px] rounded-2xl border border-white/60 bg-white/95 px-6 py-6 shadow-2xl sm:px-10 sm:py-8 lg:mr-[5vw]">
         <div className="mx-auto w-full max-w-md">
           <div className="flex items-start justify-between gap-2"><Link to="/" className="inline-flex rounded-lg focus-visible:outline-2 focus-visible:outline-info" aria-label={`LAK Cinema - ${t('home')}`}><img src={logo} alt="LAK Cinema" className="h-20 w-60 object-contain object-left" /></Link><LanguageSwitcher /></div>
           <h1 className="mt-5 text-3xl font-bold tracking-tight text-text-primary">{title}</h1>

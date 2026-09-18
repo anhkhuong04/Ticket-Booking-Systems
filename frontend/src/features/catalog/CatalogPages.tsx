@@ -19,7 +19,7 @@ function MoviePoster({ movie, priority = false }: { movie: Movie; priority?: boo
   return <img className="aspect-[2/3] w-full object-cover" src={movie.posterUrl} alt={`${t('movies')} ${movie.title}`} loading={priority ? 'eager' : 'lazy'} />
 }
 
-function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
+export function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
   const { t } = useTranslation()
   const [activeIndex, setActiveIndex] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -37,10 +37,12 @@ function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
   return <section className="relative isolate min-h-[460px] overflow-hidden bg-slate-900 sm:min-h-[560px]" aria-label={t('featured')}>
     <div className="flex min-h-[460px] transition-transform duration-700 ease-out motion-reduce:transition-none sm:min-h-[560px]" style={{ transform: `translateX(-${activeIndex * 100}%)` }} aria-live="polite">
       {movies.map((movie, index) => <article className="relative min-w-full" key={movie.id} aria-hidden={index !== activeIndex} inert={index !== activeIndex}>
+        {movie.movieId ? <>
         {movie.mediaType === 'VIDEO' && movie.trailerUrl ? <video data-home-banner-video data-slide-index={index} className="absolute inset-y-0 right-0 h-full w-[62%] object-contain object-right sm:w-[48%] lg:w-[40%]" src={movie.trailerUrl} poster={movie.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')}: ${movie.movieTitle}`} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} /> : <img className="absolute inset-y-0 right-0 h-full w-[62%] object-contain object-right sm:w-[48%] lg:w-[40%]" src={movie.imageUrl} alt="" aria-hidden="true" loading={index === 0 ? 'eager' : 'lazy'} />}
         <div className="relative z-10 mx-auto flex min-h-[460px] max-w-7xl items-end px-4 pb-16 pt-12 sm:min-h-[560px] sm:items-center sm:px-6 sm:pb-24 lg:px-8">
           <div className="max-w-[min(90vw,540px)] drop-shadow-md"><p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">{t('featured')}</p><h1 className="mt-3 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-3xl font-bold leading-[1.08] text-white sm:text-5xl">{movie.movieTitle}</h1><p className="mt-4 text-sm font-medium text-white/85 sm:text-base">{movie.ageRating} · {t('minutes', { count: movie.durationMinutes })}</p><Link className="mt-7 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-white shadow-sm hover:bg-primary-hover" to={`/movies/${movie.movieId}`}>{t('bookNow')}</Link></div>
         </div>
+        </> : <img className="absolute inset-0 h-full w-full object-contain" src={movie.imageUrl} alt={movie.altText ?? t('bannerPromotion')} loading={index === 0 ? 'eager' : 'lazy'} />}
       </article>)}
     </div>
     {movies.length > 1 && <><button type="button" className="absolute left-2 top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center bg-transparent text-white drop-shadow-md transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white sm:left-5" aria-label={t('previousSlide')} onClick={() => setActiveIndex((index) => (index - 1 + movies.length) % movies.length)}><ChevronLeft size={30} strokeWidth={1.75} aria-hidden="true" /></button><button type="button" className="absolute right-2 top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center bg-transparent text-white drop-shadow-md transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white sm:right-5" aria-label={t('nextSlide')} onClick={() => setActiveIndex((index) => (index + 1) % movies.length)}><ChevronRight size={30} strokeWidth={1.75} aria-hidden="true" /></button><div className="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-2">{movies.map((movie, index) => <button type="button" key={movie.id} className={`size-3 rounded-full border border-white ${index === activeIndex ? 'bg-primary' : 'bg-white/70'}`} aria-label={t('slideOf', { index: index + 1, total: movies.length })} aria-current={index === activeIndex ? 'true' : undefined} onClick={() => setActiveIndex(index)} />)}</div></>}

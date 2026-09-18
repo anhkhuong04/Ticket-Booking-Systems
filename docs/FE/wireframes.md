@@ -1530,7 +1530,7 @@ Create/edit dùng page hoặc large modal/drawer tùy complexity; không dùng m
 
 # A02b — Banner Management
 
-`/admin/banners` (Super Admin). Header + nút thêm; danh sách hàng gồm thumbnail, phim, loại, trạng thái, lịch, lên/xuống, sửa, lưu trữ. Dialog thêm/sửa gồm phim, tải ảnh, preview, loại, trạng thái, thứ tự, bắt đầu/kết thúc và nút lưu. Có trạng thái loading, empty và lỗi.
+`/admin/banners` (Super Admin). Header + nút thêm; danh sách hàng gồm thumbnail, phim hoặc mô tả quảng cáo, loại, trạng thái, lịch, lên/xuống, sửa, lưu trữ. Dialog thêm/sửa cho phép chọn “Không gắn phim” với banner ảnh; khi đó cần mô tả ảnh và hero chỉ hiện ảnh, không có link. Video vẫn bắt buộc chọn phim. Form còn có tải ảnh, preview, loại, trạng thái, thứ tự, bắt đầu/kết thúc và nút lưu. Có trạng thái loading, empty và lỗi.
 
 ---
 

@@ -28,14 +28,14 @@ class HomeBannerManagementIT extends AbstractIntegrationTest {
     void publishesOnlyWithinScheduleAndRejectsStaleEdits() {
         UUID actor = UUID.randomUUID();
         UUID movie = movie(actor, "Banner movie", null);
-        var draft = banners.create(actor, new HomeBannerCommand(movie, IMAGE, "IMAGE", "DRAFT", 0, null, null));
+        var draft = banners.create(actor, new HomeBannerCommand(movie, IMAGE, null, "IMAGE", "DRAFT", 0, null, null));
         assertThat(banners.publicBanners()).noneMatch(row -> row.id().equals(draft.id()));
 
         var published = banners.update(actor, draft.id(), draft.version(),
-                new HomeBannerCommand(movie, IMAGE, "IMAGE", "PUBLISHED", 0, Instant.now().minusSeconds(60), Instant.now().plusSeconds(3600)));
+                new HomeBannerCommand(movie, IMAGE, null, "IMAGE", "PUBLISHED", 0, Instant.now().minusSeconds(60), Instant.now().plusSeconds(3600)));
         assertThat(banners.publicBanners()).anyMatch(row -> row.id().equals(published.id()));
         assertThatThrownBy(() -> banners.update(actor, draft.id(), draft.version(),
-                new HomeBannerCommand(movie, IMAGE, "IMAGE", "DRAFT", 0, null, null)))
+                new HomeBannerCommand(movie, IMAGE, null, "IMAGE", "DRAFT", 0, null, null)))
                 .isInstanceOf(ApplicationException.class)
                 .extracting(error -> ((ApplicationException) error).code()).isEqualTo("BANNER_VERSION_CONFLICT");
 
@@ -47,17 +47,36 @@ class HomeBannerManagementIT extends AbstractIntegrationTest {
     void requiresTrailerForPublishedVideoAndReorders() {
         UUID actor = UUID.randomUUID();
         UUID movie = movie(actor, "No trailer", null);
-        assertThatThrownBy(() -> banners.create(actor, new HomeBannerCommand(movie, IMAGE, "VIDEO", "PUBLISHED", 0, null, null)))
+        assertThatThrownBy(() -> banners.create(actor, new HomeBannerCommand(movie, IMAGE, null, "VIDEO", "PUBLISHED", 0, null, null)))
                 .isInstanceOf(ApplicationException.class)
                 .extracting(error -> ((ApplicationException) error).code()).isEqualTo("BANNER_TRAILER_REQUIRED");
-        var first = banners.create(actor, new HomeBannerCommand(movie, IMAGE, "IMAGE", "DRAFT", 0, null, null));
-        var second = banners.create(actor, new HomeBannerCommand(movie, IMAGE, "IMAGE", "DRAFT", 1, null, null));
+        var first = banners.create(actor, new HomeBannerCommand(movie, IMAGE, null, "IMAGE", "DRAFT", 0, null, null));
+        var second = banners.create(actor, new HomeBannerCommand(movie, IMAGE, null, "IMAGE", "DRAFT", 1, null, null));
         var ids = banners.adminBanners().stream().map(row -> row.id()).toList();
         var reversed = new java.util.ArrayList<>(ids);
         java.util.Collections.reverse(reversed);
         assertThat(banners.reorder(actor, reversed).stream().map(row -> row.id())).containsExactlyElementsOf(reversed);
         assertThatThrownBy(() -> banners.reorder(actor, List.of(first.id())))
                 .isInstanceOf(ApplicationException.class);
+    }
+
+    @Test
+    void publishesStandalonePromotionWithoutMovieAndRequiresAccessibleText() {
+        UUID actor = UUID.randomUUID();
+        assertThatThrownBy(() -> banners.create(actor,
+                new HomeBannerCommand(null, IMAGE, null, "IMAGE", "PUBLISHED", 0, null, null)))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(error -> ((ApplicationException) error).code()).isEqualTo("BANNER_INVALID");
+        assertThatThrownBy(() -> banners.create(actor,
+                new HomeBannerCommand(null, IMAGE, "Promotion", "VIDEO", "PUBLISHED", 0, null, null)))
+                .isInstanceOf(ApplicationException.class)
+                .extracting(error -> ((ApplicationException) error).code()).isEqualTo("BANNER_INVALID");
+
+        var promotion = banners.create(actor,
+                new HomeBannerCommand(null, IMAGE, "Ưu đãi cuối tuần", "IMAGE", "PUBLISHED", 0, null, null));
+        assertThat(promotion.movieId()).isNull();
+        assertThat(promotion.altText()).isEqualTo("Ưu đãi cuối tuần");
+        assertThat(banners.publicBanners()).anyMatch(row -> row.id().equals(promotion.id()));
     }
 
     private UUID movie(UUID actor, String title, String trailer) {

@@ -25,13 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 class JdbcHomeBannerManagement implements HomeBannerManagement {
     private static final String SELECT = """
             SELECT b.id, b.movie_id, m.title AS movie_title, m.age_rating, m.duration_minutes,
-                   b.image_url, b.media_type, m.trailer_url, b.status, b.sort_order,
+                   b.image_url, b.alt_text, b.media_type, m.trailer_url, b.status, b.sort_order,
                    b.starts_at, b.ends_at, b.version
-            FROM home_banners b JOIN movies m ON m.id = b.movie_id
+            FROM home_banners b LEFT JOIN movies m ON m.id = b.movie_id
             """;
     private static final RowMapper<HomeBanner> MAPPER = (rs, row) -> new HomeBanner(
             rs.getObject("id", UUID.class), rs.getObject("movie_id", UUID.class), rs.getString("movie_title"),
-            rs.getString("age_rating"), rs.getInt("duration_minutes"), rs.getString("image_url"),
+            rs.getString("age_rating"), rs.getObject("duration_minutes", Integer.class), rs.getString("image_url"), rs.getString("alt_text"),
             rs.getString("media_type"), rs.getString("trailer_url"), rs.getString("status"),
             rs.getInt("sort_order"), instant(rs.getObject("starts_at", OffsetDateTime.class)),
             instant(rs.getObject("ends_at", OffsetDateTime.class)), rs.getInt("version"));
@@ -51,7 +51,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
     @Override
     public List<HomeBanner> publicBanners() {
         return jdbc.query(SELECT + """
-                WHERE b.status = 'PUBLISHED' AND m.status <> 'ARCHIVED'
+                WHERE b.status = 'PUBLISHED' AND (b.movie_id IS NULL OR m.status <> 'ARCHIVED')
                   AND (b.starts_at IS NULL OR b.starts_at <= ?)
                   AND (b.ends_at IS NULL OR b.ends_at > ?)
                   AND (b.media_type = 'IMAGE' OR m.trailer_url LIKE ?)
@@ -71,9 +71,9 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
         UUID id = UUID.randomUUID();
         OffsetDateTime now = now();
         jdbc.update("""
-                INSERT INTO home_banners (id, movie_id, image_url, media_type, status, sort_order, starts_at,
-                    ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, id, command.movieId(), command.imageUrl().trim(), command.mediaType(), command.status(),
+                INSERT INTO home_banners (id, movie_id, image_url, alt_text, media_type, status, sort_order, starts_at,
+                    ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, command.movieId(), command.imageUrl().trim(), nullable(command.altText()), command.mediaType(), command.status(),
                 command.sortOrder(), at(command.startsAt()), at(command.endsAt()), now, now);
         audit.record(actorId, "HOME_BANNER_CREATED", "home_banner", id, Map.of("status", command.status()));
         return find(id);
@@ -84,10 +84,10 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
     public HomeBanner update(UUID actorId, UUID id, int version, HomeBannerCommand command) {
         validate(command);
         int changed = jdbc.update("""
-                UPDATE home_banners SET movie_id = ?, image_url = ?, media_type = ?, status = ?, sort_order = ?,
+                UPDATE home_banners SET movie_id = ?, image_url = ?, alt_text = ?, media_type = ?, status = ?, sort_order = ?,
                     starts_at = ?, ends_at = ?, version = version + 1, updated_at = ?
                 WHERE id = ? AND version = ? AND status <> 'ARCHIVED'
-                """, command.movieId(), command.imageUrl().trim(), command.mediaType(), command.status(),
+                """, command.movieId(), command.imageUrl().trim(), nullable(command.altText()), command.mediaType(), command.status(),
                 command.sortOrder(), at(command.startsAt()), at(command.endsAt()), now(), id, version);
         if (changed != 1) throw ApplicationException.conflict("BANNER_VERSION_CONFLICT", "Banner changed; reload and retry");
         audit.record(actorId, "HOME_BANNER_UPDATED", "home_banner", id, Map.of("status", command.status()));
@@ -123,13 +123,17 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
     }
 
     private void validate(HomeBannerCommand command) {
-        if (command.movieId() == null || command.imageUrl() == null || command.mediaType() == null
+        if (command.imageUrl() == null || command.mediaType() == null
                 || command.status() == null || command.sortOrder() < 0 || command.sortOrder() > 1000) {
             throw ApplicationException.businessRule("BANNER_INVALID", "Invalid banner fields");
         }
         if (!Set.of("IMAGE", "VIDEO").contains(command.mediaType()) || !Set.of("DRAFT", "PUBLISHED").contains(command.status())
                 || (command.startsAt() != null && command.endsAt() != null && !command.startsAt().isBefore(command.endsAt()))) {
             throw ApplicationException.businessRule("BANNER_INVALID", "Invalid banner type, status or schedule");
+        }
+        if (command.movieId() == null && (!"IMAGE".equals(command.mediaType()) || command.altText() == null
+                || command.altText().isBlank() || command.altText().length() > 255)) {
+            throw ApplicationException.businessRule("BANNER_INVALID", "Standalone image banners require descriptive text");
         }
         try {
             URI url = URI.create(command.imageUrl().trim());
@@ -141,6 +145,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
         } catch (IllegalArgumentException exception) {
             throw ApplicationException.businessRule("BANNER_IMAGE_INVALID", "Use an uploaded Cloudinary image");
         }
+        if (command.movieId() == null) return;
         List<Map<String, Object>> movies = jdbc.queryForList("SELECT status, trailer_url FROM movies WHERE id = ?", command.movieId());
         if (movies.isEmpty() || "ARCHIVED".equals(movies.getFirst().get("status"))) {
             throw ApplicationException.businessRule("BANNER_MOVIE_INVALID", "Choose an active movie");
@@ -164,6 +169,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
     }
 
     private OffsetDateTime now() { return OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC); }
+    private static String nullable(String value) { return value == null || value.isBlank() ? null : value.trim(); }
     private static OffsetDateTime at(Instant instant) { return instant == null ? null : OffsetDateTime.ofInstant(instant, ZoneOffset.UTC); }
     private static Instant instant(OffsetDateTime date) { return date == null ? null : date.toInstant(); }
 }

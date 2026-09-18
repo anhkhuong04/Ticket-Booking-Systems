@@ -1329,7 +1329,7 @@ Actions:
 
 # A02b — Quản lý banner (`/admin/banners`)
 
-Chỉ Super Admin thấy mục này. Danh sách có ảnh xem trước, phim, loại, trạng thái, lịch, nút lên/xuống, sửa và lưu trữ. Form chọn phim, tải ảnh Cloudinary, chọn ảnh/video, bản nháp/xuất bản, thứ tự và khoảng thời gian theo giờ địa phương; video cần trailer đã tải ở trang Phim. Hiển thị loading, empty, lỗi và khóa thao tác trong lúc lưu. Lỗi xung đột phiên bản yêu cầu tải lại trước khi sửa tiếp.
+Chỉ Super Admin thấy mục này. Danh sách có ảnh xem trước, phim hoặc mô tả quảng cáo, loại, trạng thái, lịch, nút lên/xuống, sửa và lưu trữ. Form cho phép không chọn phim khi tạo banner ảnh quảng cáo; trường mô tả ảnh khi đó là bắt buộc. Quảng cáo hiển thị toàn ảnh và không có CTA/liên kết. Banner video cần chọn phim có trailer đã tải ở trang Phim. Form còn có tải ảnh Cloudinary, trạng thái, thứ tự và khoảng thời gian theo giờ địa phương. Hiển thị loading, empty, lỗi và khóa thao tác trong lúc lưu. Lỗi xung đột phiên bản yêu cầu tải lại trước khi sửa tiếp.
 
 ---
 

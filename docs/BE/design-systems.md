@@ -515,8 +515,8 @@ The API never deletes a showtime or changes its snapped prices/seats.
 #### Banner trang chủ
 
 - `SUPER_ADMIN` quản lý banner trong Catalog; `CINEMA_MANAGER` không được truy cập API quản lý.
-- `home_banners` lưu phim liên kết, ảnh ngang Cloudinary, loại `IMAGE`/`VIDEO`, trạng thái `DRAFT`/`PUBLISHED`/`ARCHIVED`, thứ tự, khoảng hiển thị UTC `[starts_at, ends_at)`, `version` và thời gian tạo/cập nhật. Lưu trữ là soft delete; mọi thay đổi được audit.
-- Banner ảnh và nút đặt vé dẫn đến `/movies/{movieId}`. Banner video phát trailer Cloudinary đã gắn với phim; ảnh banner là poster dự phòng. Cần trailer hợp lệ trước khi xuất bản video. Phim đã lưu trữ không xuất hiện ở trang chủ.
+- `home_banners` lưu phim liên kết tùy chọn, ảnh ngang Cloudinary, mô tả ảnh, loại `IMAGE`/`VIDEO`, trạng thái `DRAFT`/`PUBLISHED`/`ARCHIVED`, thứ tự, khoảng hiển thị UTC `[starts_at, ends_at)`, `version` và thời gian tạo/cập nhật. Lưu trữ là soft delete; mọi thay đổi được audit.
+- Banner ảnh có phim và nút đặt vé dẫn đến `/movies/{movieId}`. Banner ảnh quảng cáo không cần phim, hiển thị toàn ảnh, không có liên kết và bắt buộc mô tả ảnh cho trình đọc màn hình. Banner video vẫn cần phim và phát trailer Cloudinary đã gắn với phim; ảnh banner là poster dự phòng. Cần trailer hợp lệ trước khi xuất bản video. Phim đã lưu trữ không xuất hiện ở trang chủ.
 - API công khai chỉ trả banner đã xuất bản, trong lịch hiển thị, tối đa 4 mục theo thứ tự. Không cần job kích hoạt theo giờ; PostgreSQL quyết định trạng thái hiển thị. Khi không có banner hợp lệ, bỏ hero.
 - Ảnh banner được tải qua chữ ký Cloudinary hiện có: JPEG/PNG/WebP, tối đa 3 MiB. Chỉ nhận URL HTTPS thuộc cloud đang cấu hình. Video dùng trailer phim đã tải trước, không tải tệp video riêng trong màn hình banner.
 

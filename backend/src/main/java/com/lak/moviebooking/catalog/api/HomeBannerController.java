@@ -73,10 +73,11 @@ public class HomeBannerController {
 
     private void requireAdmin(AuthenticatedPrincipal actor) { authorizer.requireSuperAdmin(actor, "/api/admin/banners"); }
 
-    public record BannerRequest(@NotNull UUID movieId, @NotBlank @Size(max = 2048) String imageUrl, @NotBlank String mediaType,
+    public record BannerRequest(UUID movieId, @NotBlank @Size(max = 2048) String imageUrl,
+            @Size(max = 255) String altText, @NotBlank String mediaType,
             @NotBlank String status, @Min(0) @Max(1000) int sortOrder, Instant startsAt, Instant endsAt,
             @Min(0) int version) {
-        HomeBannerCommand toCommand() { return new HomeBannerCommand(movieId, imageUrl, mediaType, status, sortOrder, startsAt, endsAt); }
+        HomeBannerCommand toCommand() { return new HomeBannerCommand(movieId, imageUrl, altText, mediaType, status, sortOrder, startsAt, endsAt); }
     }
 
     public record BannerOrderRequest(@NotNull List<@NotNull UUID> orderedIds) { }

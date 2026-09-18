@@ -2,11 +2,12 @@ import { apiClient } from '../../shared/api/apiClient'
 
 export type HomeBanner = {
   id: string
-  movieId: string
-  movieTitle: string
-  ageRating: string
-  durationMinutes: number
+  movieId: string | null
+  movieTitle: string | null
+  ageRating: string | null
+  durationMinutes: number | null
   imageUrl: string
+  altText: string | null
   mediaType: 'IMAGE' | 'VIDEO'
   trailerUrl: string | null
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
@@ -16,7 +17,7 @@ export type HomeBanner = {
   version: number
 }
 
-export type BannerPayload = Pick<HomeBanner, 'movieId' | 'imageUrl' | 'mediaType' | 'status' | 'sortOrder' | 'startsAt' | 'endsAt' | 'version'>
+export type BannerPayload = Pick<HomeBanner, 'movieId' | 'imageUrl' | 'altText' | 'mediaType' | 'status' | 'sortOrder' | 'startsAt' | 'endsAt' | 'version'>
 
 export async function getHomeBanners() { return (await apiClient.get<HomeBanner[]>('/api/home/banners')).data }
 export async function getAdminBanners() { return (await apiClient.get<HomeBanner[]>('/api/admin/banners')).data }

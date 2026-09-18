@@ -7,6 +7,7 @@ import { ProtectedRoute } from './features/auth/ProtectedRoute'
 import { AdminAuditoriumsPage, AdminCinemasPage, AdminMoviesPage } from './features/admin/AdminPages'
 import { AdminPricingPage, AdminShowtimesPage } from './features/admin/AdminShowtimePages'
 import { AdminShell } from './features/admin/AdminShell'
+import { AdminBannersPage } from './features/admin/AdminBannersPage'
 import { AdminBookingsPage, AdminPaymentsPage, AdminRefundsPage, AdminUsersPage } from './features/admin/AdminOperationsPages'
 import { AdminDashboardPage } from './features/admin/AdminDashboardPage'
 import { CinemasPage, HomePage, MovieDetailPage, MoviesPage } from './features/catalog/CatalogPages'
@@ -62,6 +63,7 @@ function App() {
       <Route element={<AdminShell />}>
         <Route path="/admin" element={<AdminDashboardPage />} />
         <Route path="/admin/movies" element={<AdminMoviesPage />} />
+        <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/banners" element={<AdminBannersPage />} /></Route>
         <Route path="/admin/cinemas" element={<AdminCinemasPage />} />
         <Route path="/admin/cinemas/:cinemaId/auditoriums" element={<AdminAuditoriumsPage />} />
         <Route path="/admin/showtimes" element={<AdminShowtimesPage />} />

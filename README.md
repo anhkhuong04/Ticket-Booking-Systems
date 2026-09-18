@@ -8,7 +8,7 @@ LAK là ứng dụng đặt vé xem phim cho một thương hiệu có nhiều c
 
 - **Khách hàng:** xem phim/lịch chiếu, giữ ghế, checkout, thanh toán sandbox, xem vé QR, lịch sử đặt vé và yêu cầu hoàn tiền.
 - **Nhân viên:** quét và xác thực vé tại rạp.
-- **Quản trị:** quản lý phim, rạp, phòng/ghế, suất chiếu, giá; theo dõi booking, thanh toán, hoàn tiền, người dùng và dashboard.
+- **Quản trị:** quản lý phim, banner ảnh/trailer trang chủ, rạp, phòng/ghế, suất chiếu, giá; theo dõi booking, thanh toán, hoàn tiền, người dùng và dashboard.
 - **Tài khoản:** đăng ký, đăng nhập, khôi phục mật khẩu; phân quyền theo vai trò và chi nhánh.
 
 ## Tech Stack

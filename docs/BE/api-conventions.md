@@ -63,3 +63,15 @@ Mọi lỗi API dùng một envelope ổn định:
   dựng session. Browser CORS chỉ chấp nhận configured origins và credentials.
 - `POST /api/auth/forgot-password` luôn trả `204` để không tiết lộ email tồn tại. Reset token là
   opaque token một lần, có hạn, chỉ lưu hash và được gửi qua transactional outbox.
+## Home banners
+
+| Method | Path | Quyền | Mục đích |
+| --- | --- | --- | --- |
+| `GET` | `/api/home/banners` | Công khai | Banner đang hiển thị, tối đa 4 |
+| `GET` | `/api/admin/banners` | `SUPER_ADMIN` | Danh sách chưa lưu trữ |
+| `POST` | `/api/admin/banners` | `SUPER_ADMIN` | Tạo banner |
+| `PUT` | `/api/admin/banners/{id}` | `SUPER_ADMIN` | Sửa với `version` để tránh ghi đè |
+| `DELETE` | `/api/admin/banners/{id}` | `SUPER_ADMIN` | Lưu trữ mềm |
+| `PUT` | `/api/admin/banners/order` | `SUPER_ADMIN` | Đổi thứ tự toàn bộ banner đang quản lý |
+
+Payload tạo/sửa: `movieId`, `imageUrl`, `mediaType` (`IMAGE`/`VIDEO`), `status` (`DRAFT`/`PUBLISHED`), `sortOrder`, `startsAt`, `endsAt`, `version`. Thời gian theo ISO 8601 UTC; `null` nghĩa là không giới hạn. API đổi thứ tự nhận `{ "orderedIds": ["uuid", "..."] }` và yêu cầu đủ mỗi banner chưa lưu trữ đúng một lần. Lỗi nghiệp vụ dùng `BANNER_INVALID`, `BANNER_IMAGE_INVALID`, `BANNER_MOVIE_INVALID`, `BANNER_TRAILER_REQUIRED`, `BANNER_TRAILER_INVALID`, `BANNER_ORDER_INVALID`; ghi đè phiên bản trả `BANNER_VERSION_CONFLICT` (409).

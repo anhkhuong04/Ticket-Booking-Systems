@@ -192,7 +192,8 @@ Staff
 Dashboard
 ├── Catalog
 │   ├── Movies
-│   └── Genres
+│   ├── Genres
+│   └── Home Banners (Super Admin)
 ├── Cinema Operations
 │   ├── Cinemas
 │   ├── Auditoriums
@@ -254,6 +255,7 @@ Routes dưới đây là contract frontend đề xuất cho implementation.
 |---|---|---|---|
 | A01 | Dashboard | `/admin` | P1 |
 | A02 | Movies | `/admin/movies` | P1 |
+| A02b | Home Banners | `/admin/banners` | P1 |
 | A03 | Cinemas | `/admin/cinemas` | P1 |
 | A04 | Auditoriums & Seats | `/admin/auditoriums` | P1 |
 | A05 | Showtimes | `/admin/showtimes` | P1 |
@@ -506,6 +508,9 @@ Frontend không tự suy đoán trạng thái payment.
 # 11. Customer Screen Specifications
 
 # C01 — Home
+
+Banner chính lấy từ `/api/home/banners`. Ảnh ngang dùng `object-contain` để giữ độ nét và tỷ lệ; banner video dùng trailer của phim, phát bằng thao tác người xem với controls và không tự bật âm thanh. Carousel chuyển sau 7 giây, dừng khi video phát; với `prefers-reduced-motion`, không tự chuyển. Nút điều hướng ở hai cạnh, chỉ hiển thị khi có nhiều banner. CTA dẫn đến phim liên kết. Loading có skeleton, lỗi có retry, danh sách rỗng thì bỏ hero.
+
 
 ## Objective
 
@@ -1297,6 +1302,7 @@ Không hiển thị chart nếu metric đơn giản có thể trình bày rõ h�
 
 # A02 — Movie Management
 
+
 Filters dùng dữ liệu phim thật đã được backend cấp và được giữ trên URL: tìm theo tên, lọc trạng thái (`Đang chiếu`, `Sắp chiếu`, `Đã lưu trữ`) và thể loại. Khi không khớp, hiển thị trạng thái tìm kiếm rỗng thay vì danh sách giả lập.
 
 Media chỉ chọn tệp từ thiết bị, không có ô nhập URL: poster nhận JPEG/PNG/WebP, trailer nhận MP4/WebM; mỗi tệp tối đa 3 MB. UI báo lỗi trước khi upload nhưng backend vẫn là lớp kiểm tra quyết định.
@@ -1318,6 +1324,12 @@ Actions:
 - manage genre;
 - media;
 - release status.
+
+---
+
+# A02b — Quản lý banner (`/admin/banners`)
+
+Chỉ Super Admin thấy mục này. Danh sách có ảnh xem trước, phim, loại, trạng thái, lịch, nút lên/xuống, sửa và lưu trữ. Form chọn phim, tải ảnh Cloudinary, chọn ảnh/video, bản nháp/xuất bản, thứ tự và khoảng thời gian theo giờ địa phương; video cần trailer đã tải ở trang Phim. Hiển thị loading, empty, lỗi và khóa thao tác trong lúc lưu. Lỗi xung đột phiên bản yêu cầu tải lại trước khi sửa tiếp.
 
 ---
 

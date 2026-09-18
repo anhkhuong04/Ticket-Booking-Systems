@@ -10,6 +10,7 @@ import {
   CreditCard,
   ExternalLink,
   LayoutDashboard,
+  Images,
   LogOut,
   Menu,
   ReceiptText,
@@ -32,11 +33,13 @@ type AdminNavItem = {
   icon: LucideIcon
   end?: boolean
   disabled?: boolean
+  superAdminOnly?: boolean
 }
 
 const navItems: AdminNavItem[] = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/movies', label: 'movies', icon: Clapperboard },
+  { to: '/admin/banners', label: 'adminBanners', icon: Images, superAdminOnly: true },
   { to: '/admin/cinemas', label: 'adminCinemas', icon: Building2 },
   { to: '/admin/showtimes', label: 'adminShowtimes', icon: CalendarDays },
   { to: '/admin/pricing', label: 'adminPricing', icon: Tags },
@@ -71,9 +74,10 @@ function getPageTitle(pathname: string): string {
 
 function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
+  const { user } = useAuth()
   return (
     <nav className="flex flex-col gap-1" aria-label={t('adminNavigation')}>
-      {navItems.map(({ to, label, icon: Icon, end, disabled }) => (
+      {navItems.filter((item) => !item.superAdminOnly || user?.roles.includes('SUPER_ADMIN')).map(({ to, label, icon: Icon, end, disabled }) => (
         disabled ? (
           <span
             key={to}

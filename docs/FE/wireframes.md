@@ -257,6 +257,9 @@ C14 Reset Password
 
 # 6. C01 — Home
 
+**Hero banner:** lấy banner đã xuất bản từ API; mỗi slide gồm ảnh ngang hoặc video trailer bên phải, tên phim và CTA bên trái, nút chuyển ở hai cạnh và chỉ báo slide phía dưới. Video có controls; carousel dừng khi phát. Không có banner hợp lệ thì bỏ hero. Trên mobile, ảnh/video và CTA vẫn nằm trong khung hero, không gây tràn ngang.
+
+
 ## 6.1. Mục tiêu
 
 - Giúp user biết phim nổi bật.
@@ -1504,6 +1507,7 @@ Tablet/mobile xếp chart và top lists một cột. KPI quan trọng không b�
 
 # 25. A02 — Movie Management
 
+
 ```text
 ┌──────────────────┬─────────────────────────────────────────────────────────┐
 │ Sidebar          │ Phim                                  [+ Thêm phim]    │
@@ -1521,6 +1525,12 @@ Tablet/mobile xếp chart và top lists một cột. KPI quan trọng không b�
 ```
 
 Create/edit dùng page hoặc large modal/drawer tùy complexity; không dùng modal nhỏ cho form dài.
+
+---
+
+# A02b — Banner Management
+
+`/admin/banners` (Super Admin). Header + nút thêm; danh sách hàng gồm thumbnail, phim, loại, trạng thái, lịch, lên/xuống, sửa, lưu trữ. Dialog thêm/sửa gồm phim, tải ảnh, preview, loại, trạng thái, thứ tự, bắt đầu/kết thúc và nút lưu. Có trạng thái loading, empty và lỗi.
 
 ---
 

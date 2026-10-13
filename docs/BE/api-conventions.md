@@ -71,6 +71,10 @@ Mọi lỗi API dùng một envelope ổn định:
 - Reports P1 dự kiến: `/api/admin/reports/breakdown` group DAY/MOVIE/CINEMA/SHOWTIME, `/api/admin/reports/vouchers`; from/to là ngày Việt Nam bao gồm hai đầu, tối đa 366 ngày, optional cinema/movie/voucher filter. Giữ summary API hiện hữu. Totals/asOf và page cùng snapshot; net = SUCCESS theo paidAt trừ REFUNDED theo refundedAt, cho phép net âm. Booking/ghế là bán gộp; occupancy theo giờ bắt đầu suất. Voucher discountPaid theo payment SUCCESS và discount snapshot; redemption/restoration dùng mốc riêng, không gọi ROI.
 - CSV P1 dự kiến `/api/admin/reports/export?report=BREAKDOWN|VOUCHERS` và `/api/admin/audit-logs/export`: toàn filter, tối đa 10.000 dòng, quá giới hạn 422 `EXPORT_LIMIT_EXCEEDED` trước download. UTF-8 BOM/escaping đúng, text formula được vô hiệu, tiền âm giữ kiểu số; không raw metadata/PII. Audit xuất thành công nghĩa là server tạo dữ liệu xong, không chứng minh browser đã nhận.
 
+## Media upload qua backend
+
+SUPER_ADMIN gửi multipart field `file` tới `POST /api/admin/media/uploads`, nhận `{secureUrl}`. Server kiểm tra byte count và chữ ký JPEG/PNG/WebP/MP4/WebM (3 MiB), gửi byte thật và allowed_formats đã ký tới provider; provider phải decode đúng định dạng. Filename khách không gửi tới provider/audit. Lỗi tệp `422 INVALID_MEDIA_UPLOAD`, chưa cấu hình `422 MEDIA_UPLOAD_DISABLED`, multipart quá giới hạn `413 MEDIA_UPLOAD_TOO_LARGE`, lỗi provider `503 MEDIA_STORAGE_UNAVAILABLE`; không đưa provider body/key/signature ra response/log. Client cần gửi FormData cùng access token, để browser đặt multipart boundary. Legacy `/api/admin/media/signatures` chỉ opt-in local bằng CLOUDINARY_DIRECT_UPLOAD_ENABLED; production cấm bật, mặc định trả `422 DIRECT_MEDIA_UPLOAD_DISABLED`. Thay đổi contract được cập nhật cùng adminApi frontend.
+
 ## Home banners
 
 | Method | Path | Quyền | Mục đích |

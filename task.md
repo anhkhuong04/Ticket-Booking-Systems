@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đang triển khai P0 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13; chỉ phần phụ thuộc backend tối thiểu. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
+> Đã hoàn tất P0 và đang triển khai LAK-200.2/200.3 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13; chỉ phần phụ thuộc backend tối thiểu. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
 
 ## Quy ước và ràng buộc
 
@@ -34,7 +34,7 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 ## Các task MVP còn mở
 
-- [-] **LAK-100 · P0 — Security hardening:** đã có rate limit hold/checkout/webhook/scan và security headers. Còn nghiệm thu threat-test, upload/secret/dependency và cấu hình production; bổ sung rate limit preview/export trong LAK-200.
+- [x] **LAK-100 · P0 — Security hardening:** đã sửa các findings review; verify BE 49 unit + 120 IT/concurrency, FE lint/typecheck/42 test/build đạt. Production guard, upload qua backend, rate limit fail closed và dependency patches; actual deploy/provider-account checks thuộc nghiệm thu release.
 - [ ] **LAK-102 · P1 — Docker hóa và triển khai:** hiện Compose mới chạy PostgreSQL/Redis; cần image frontend/backend non-root, readiness, migration/rollback và backup/restore. Phụ thuộc LAK-101.
 - [ ] **LAK-103 · P1 — Monitoring/runbook:** có health/metrics nền; còn dashboard/cảnh báo hold/payment/refund/outbox và hướng dẫn xử lý sự cố. Phụ thuộc LAK-014, 102.
 - [ ] **LAK-104 · P0 — Release candidate:** CI, migration rỗng/nâng cấp, browser E2E, responsive/accessibility/security smoke và rollback. Phụ thuộc LAK-100, 102, 103.
@@ -55,7 +55,7 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 **Spec:** baseline trong `docs/BE/design-systems.md` §§6–11, 13; `docs/FE/ui-ux.md` C09/A01/A10/A12 và wireframe tương ứng. LAK-200.0 bổ sung/chốt spec còn thiếu trước code; task phía sau phụ thuộc spec đó.
 
-### Hiện trạng và khoảng trống có bằng chứng
+### Baseline trước đợt P0 — hiện trạng và khoảng trống
 
 | Phần | Source hiện có | Khoảng trống cần giải quyết |
 | --- | --- | --- |
@@ -146,7 +146,7 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - **Phụ thuộc:** 200.0, 200.4; policy phải được chốt trước task. **Files:** sửa `VoucherRedemption.java`, `JdbcVoucherRedemption.java`, `booking/application/BookingPaymentAccess.java`, `booking/infrastructure/JdbcBookingCheckout.java`, `payment/infrastructure/JdbcPaymentManagement.java`, `refund/infrastructure/JdbcRefundManagement.java`; migration mới thêm reason cho restoration nếu policy mở rộng được duyệt.
 - **Interface:** mở rộng `restoreForRefund(bookingId,at)` bằng `releaseForTerminalBooking(bookingId,terminalAt,reason)` nếu duyệt expiry restoration; booking orchestration gọi voucher, payment không ghi bảng voucher trực tiếp. Giữ restored_at và lịch sử redemption để tương thích.
 - [x] Viết `voucher/infrastructure/VoucherLifecycleConcurrencyIT.java`: expiry/refund/hủy suất đồng thời chỉ giảm quota một lần; replay không âm, tổng/user count đồng nhất, hết hạn mã không restore, payment trễ không phát vé/restore lần hai, audit/transaction rollback.
-- [x] Thống nhất lock order voucher → redemption trong mọi đường khôi phục (checkout vốn khóa voucher), ngoài payment/booking/ticket/seat locks; test race với checkout/update và giới hạn timeout để phát hiện deadlock.
+- [x] Thống nhất lock order voucher → redemption trong mọi đường khôi phục (checkout vốn khóa voucher), ngoài payment/booking/ticket/seat locks; test race với checkout/expiry và giới hạn timeout để phát hiện deadlock. Race update/redeem thuộc 200.2 (P1).
 - [x] Nếu chọn giữ baseline, giữ hành vi quota và bổ sung docs/test cho booking unpaid/late-payment; nếu duyệt mở rộng, thêm terminal release theo application contract trong transaction và snapshot thời điểm đã chốt. Không thêm state machine/free-ticket flow.
 - [x] Chạy concurrency + BookingCheckoutIT/PaymentWorkflowIT/RefundWorkflowIT; commit `fix: enforce voucher quota lifecycle`.
 
@@ -206,3 +206,11 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [ ] **LAK-300 · P3 — Thành viên/tích điểm, combo, SMS và giá theo đối tượng.**
 - [ ] **LAK-301 · P3 — Chuyển nhượng vé và scanner offline có đồng bộ.**
 - [ ] **LAK-302 · P3 — Multi-brand chỉ khi có yêu cầu kinh doanh thực tế.**
+
+## Bằng chứng đợt P0 2026-10-13
+
+- Nhánh `feat/p0-voucher-audit-security`; 100/200.0/200.1/200.4/200.6 đã đạt. 200.2 chỉ có V25 schema phụ thuộc; CRUD/UI vẫn chưa làm. 104/200.11 chờ đủ P1 theo yêu cầu user.
+- Backend: `cmd /c mvnw.cmd verify` — 49 unit + 104 integration + 16 concurrency, 0 lỗi/skip. Frontend lint/typecheck/test/build — 42 test đạt; Vite có warning bundle >500 kB, chưa tối ưu ngoài phạm vi.
+- RED/GREEN: audit immutability/context, preview scope/quota, terminal restoration/concurrency, production unsafe config/secret leakage, byte upload và client backend transport đã được tái hiện trước sửa.
+- 4 lỗi baseline do fixture dùng chung được sửa bằng listener dọn container test; scheduler tắt ở profile test, job được gọi rõ trong test để tránh race.
+- npm audit sau vá source-map-js: 0; OSV runtime Tomcat/Jackson đã vá và quét lại 0 advisory ở các tọa độ resolved. Chưa thử Cloudinary thật hoặc triển khai production.

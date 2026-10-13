@@ -39,3 +39,22 @@ Spring Boot cung cấp health indicator cho datasource và Redis. Endpoint
 - `local`: dùng `.env` local, log mức `LOG_LEVEL` (mặc định `INFO`).
 - `test`: dùng Testcontainers PostgreSQL/Redis, tắt outbox scheduler và giảm log xuống `WARN`.
 - `prod`: chỉ nhận cấu hình từ environment/secret store của runtime, log mức `INFO`, health detail vẫn bị ẩn và có xử lý forwarded headers.
+
+## Production security gate (LAK-100)
+
+`.env` chỉ import ở local. Production yêu cầu HTTPS cho CORS/payment checkout/reset URL, cookie secure, ba secret JWT/QR/webhook riêng biệt dài ít nhất 32 byte và không dùng placeholder. Chỉ chấp nhận INFO/WARN/ERROR/OFF cho root/package log; direct media signing bị tắt. Mỗi preview tối đa 20/phút/actor, export 5/phút/actor (cấu hình VOUCHER_PREVIEW_RATE_LIMIT[_WINDOW], EXPORT_RATE_LIMIT[_WINDOW]); Redis lỗi/không trả kết quả làm API rate limit trả 503 và Retry-After, không bỏ bảo vệ.
+
+Flyway dùng FLYWAY_USER/FLYWAY_PASSWORD riêng; datasource POSTGRES_USER là runtime role. Runtime không superuser/createdb/createrole, không sở hữu hoặc có membership migration/schema/database owner, không CREATE schema public, không UPDATE/DELETE/TRUNCATE/TRIGGER audit_logs. Guard kiểm tra sau migration, trước phục vụ traffic. Ví dụ cấp quyền bằng tài khoản DBA trên database triển khai (không chạy bằng runtime):
+
+```sql
+GRANT CONNECT ON DATABASE lak TO lak_runtime;
+GRANT USAGE ON SCHEMA public TO lak_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lak_runtime;
+REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER ON audit_logs FROM lak_runtime;
+```
+
+Tạo role/password và chạy migration bằng owner trước; cấp lại quyền sau mỗi migration nếu không có provisioning riêng. Không grant runtime vào migrator. Không vô hiệu trigger để sửa/xóa audit. Reverse proxy phải bỏ Forwarded/X-Forwarded-* do client gửi, tự đặt trusted headers; TLS tại proxy, origin HTTPS explicit. Backup/restore/rollback và container deployment vẫn thuộc LAK-102–104.
+
+Media chuyển qua backend để kiểm tra byte count thực. Cloudinary preset không chứng minh size limit; tham khảo [upload presets](https://cloudinary.com/documentation/upload_presets). Adapter gửi allowed_formats và từ chối format/URL response sai; timeout/lỗi không log provider body. Test dùng provider giả tại boundary, chưa thực hiện upload vào tài khoản Cloudinary thật.
+
+Dependency audit ngày 2026-10-13: source-map-js được vá từ 1.2.1 lên 1.2.2; Tomcat 11.0.24 lên 11.0.25 và Jackson BOM 3.1.5 lên 3.1.7 theo advisory OSV. npm audit và runtime Maven querybatch cần chạy lại khi dependency đổi; không xem snapshot này là bảo đảm vĩnh viễn. Tra cứu [OSV batch API](https://google.github.io/osv.dev/post-v1-querybatch/) và [PostgreSQL privilege functions](https://www.postgresql.org/docs/17/functions-info.html) cho cách kiểm tra dependency/quyền.

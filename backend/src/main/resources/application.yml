@@ -1,12 +1,12 @@
 spring:
+  servlet:
+    multipart:
+      max-file-size: 3MB
+      max-request-size: 4MB
   application:
     name: lak-backend
   profiles:
     default: local
-  config:
-    import:
-      - optional:file:../.env[.properties]
-      - optional:file:.env[.properties]
   datasource:
     url: ${POSTGRES_URL}
     username: ${POSTGRES_USER}
@@ -98,6 +98,7 @@ app:
       from-address: ${MAIL_FROM_ADDRESS:}
   media:
     cloudinary:
+      direct-upload-enabled: ${CLOUDINARY_DIRECT_UPLOAD_ENABLED:false}
       enabled: ${CLOUDINARY_ENABLED:false}
       cloud-name: ${CLOUDINARY_CLOUD_NAME:}
       api-key: ${CLOUDINARY_API_KEY:}

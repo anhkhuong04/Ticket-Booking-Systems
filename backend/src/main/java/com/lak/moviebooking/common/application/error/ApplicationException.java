@@ -41,6 +41,10 @@ public final class ApplicationException extends RuntimeException {
 		return new ApplicationException(ApplicationErrorType.RATE_LIMITED, code, safeMessage);
 	}
 
+    public static ApplicationException unavailable(String code,String safeMessage) {
+        return new ApplicationException(ApplicationErrorType.SERVICE_UNAVAILABLE,code,safeMessage);
+    }
+
 	public ApplicationErrorType type() {
 		return type;
 	}

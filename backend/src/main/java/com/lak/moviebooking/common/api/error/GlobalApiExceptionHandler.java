@@ -21,6 +21,8 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @RestControllerAdvice
 public class GlobalApiExceptionHandler {
@@ -69,10 +71,16 @@ public class GlobalApiExceptionHandler {
 			HttpMessageNotReadableException.class,
 			MissingServletRequestParameterException.class,
 			MethodArgumentTypeMismatchException.class
+			, MissingServletRequestPartException.class
 	})
 	ResponseEntity<ApiErrorResponse> handleBadRequest(Exception exception, HttpServletRequest request) {
 		return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", GENERIC_BAD_REQUEST, request, List.of());
 	}
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiErrorResponse> handleLargeUpload(MaxUploadSizeExceededException exception,HttpServletRequest request) {
+        return response(HttpStatus.CONTENT_TOO_LARGE,"MEDIA_UPLOAD_TOO_LARGE","Uploaded file exceeds the size limit",request,List.of());
+    }
 
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception, HttpServletRequest request) {
@@ -114,6 +122,7 @@ public class GlobalApiExceptionHandler {
 			case EXPIRED -> HttpStatus.GONE;
 			case BUSINESS_RULE -> HttpStatus.UNPROCESSABLE_CONTENT;
 			case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
+            case SERVICE_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
 		};
 	}
 

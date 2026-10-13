@@ -656,7 +656,7 @@ Event chỉ chứa ID và trạng thái cần thiết, không chứa thông tin 
 - QR sử dụng token ngẫu nhiên đủ mạnh; chỉ lưu hash.
 - Giới hạn login, giữ ghế, voucher, webhook và quét QR.
 - Không ghi token, password hoặc payload nhạy cảm vào log.
-- Upload Cloudinary phải được backend ký và kiểm tra loại file/kích thước; preset Cloudinary production cũng phải hạn chế JPEG/PNG/WebP/MP4/WebM và tối đa 3 MiB mỗi tệp.
+- Upload media dùng `POST /api/admin/media/uploads` multipart, SUPER_ADMIN only. Backend kiểm tra số byte thực (tối đa 3 MiB), MIME với chữ ký file, rồi gửi chính byte đó tới Cloudinary với allowed_formats đã ký; provider decode/validate format, adapter chỉ nhận HTTPS URL của cloud đã cấu hình. Không dựa vào filename/sizeBytes client khai báo. Legacy direct signature mặc định tắt và không được bật trong production.
 - Secret lưu trong environment variables.
 - Audit các thao tác đổi giá, hủy suất và hoàn tiền.
 

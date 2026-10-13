@@ -7,5 +7,6 @@ public enum ApplicationErrorType {
 	CONFLICT,
 	EXPIRED,
 	BUSINESS_RULE,
-	RATE_LIMITED
+    RATE_LIMITED,
+    SERVICE_UNAVAILABLE
 }

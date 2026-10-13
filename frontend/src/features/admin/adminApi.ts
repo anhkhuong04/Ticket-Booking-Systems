@@ -30,29 +30,24 @@ export async function uploadMovieMedia(file: File) {
   if (!movieMediaTypes.has(file.type) || file.size <= 0 || file.size > MAX_MOVIE_MEDIA_BYTES) {
     throw new Error('Chỉ nhận ảnh JPEG, PNG, WebP hoặc video MP4, WebM không quá 3 MB.')
   }
-  let signed: Awaited<ReturnType<typeof signMedia>>
+  const data = new FormData()
+  data.set('file', file)
+  let body: unknown
   try {
-    signed = await signMedia(file)
+    body = (await apiClient.post<unknown>('/api/admin/media/uploads', data, {
+      timeout: 60_000,
+      headers: { 'Content-Type': undefined },
+    })).data
   } catch (error) {
     if (isAxiosError<{ code?: string }>(error) && error.response?.data?.code === 'MEDIA_UPLOAD_DISABLED') {
       throw new Error('Tải media chưa được cấu hình. Vui lòng liên hệ quản trị hệ thống.')
     }
     throw error
   }
-  const data = new FormData()
-  data.set('file', file)
-  data.set('api_key', signed.apiKey)
-  data.set('timestamp', String(signed.timestamp))
-  data.set('signature', signed.signature)
-  data.set('folder', signed.folder)
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${signed.cloudName}/${signed.resourceType}/upload`, { method: 'POST', body: data })
-  if (response.status === 401) throw new Error('Cloudinary từ chối xác thực upload. Kiểm tra cloud name, API key và secret trong .env, rồi khởi động lại backend.')
-  if (!response.ok) throw new Error('Không thể tải tệp lên.')
-  const body: unknown = await response.json()
-  if (!body || typeof body !== 'object' || !('secure_url' in body) || typeof body.secure_url !== 'string') {
+  if (!body || typeof body !== 'object' || !('secureUrl' in body) || typeof body.secureUrl !== 'string') {
     throw new Error('Phản hồi tải tệp không hợp lệ.')
   }
-  return body.secure_url
+  return body.secureUrl
 }
 export async function getAdminCinemas() { return (await apiClient.get<CinemaAdmin[]>('/api/admin/cinemas')).data }
 export async function createCinema(payload: Omit<CinemaAdmin, 'id' | 'auditoriumCount'>) { return (await apiClient.post('/api/admin/cinemas', payload)).data }

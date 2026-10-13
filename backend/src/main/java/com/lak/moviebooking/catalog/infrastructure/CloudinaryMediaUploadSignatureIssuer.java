@@ -14,6 +14,8 @@ import com.lak.moviebooking.catalog.application.MediaUploadSignatureIssuer;
 import com.lak.moviebooking.common.application.error.ApplicationException;
 import com.lak.moviebooking.common.config.CloudinaryProperties;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 
 @Service
 class CloudinaryMediaUploadSignatureIssuer implements MediaUploadSignatureIssuer {
@@ -23,15 +25,24 @@ class CloudinaryMediaUploadSignatureIssuer implements MediaUploadSignatureIssuer
     private final CloudinaryProperties properties;
     private final AuditLogWriter auditLogWriter;
     private final Clock clock;
+    private final boolean directUploadEnabled;
 
     CloudinaryMediaUploadSignatureIssuer(CloudinaryProperties properties, AuditLogWriter auditLogWriter, Clock clock) {
+        this(properties,auditLogWriter,clock,true);
+    }
+
+    @Autowired
+    CloudinaryMediaUploadSignatureIssuer(CloudinaryProperties properties,AuditLogWriter auditLogWriter,Clock clock,
+                                         @Value("${app.media.cloudinary.direct-upload-enabled:false}") boolean directUploadEnabled) {
         this.properties = properties;
         this.auditLogWriter = auditLogWriter;
         this.clock = clock;
+        this.directUploadEnabled = directUploadEnabled;
     }
 
     @Override
     public MediaUploadSignature issue(UUID actorId, MediaUploadRequest request) {
+        if(!directUploadEnabled) throw ApplicationException.businessRule("DIRECT_MEDIA_UPLOAD_DISABLED","Use the authenticated media upload endpoint");
         if (!properties.enabled()) {
             throw ApplicationException.businessRule("MEDIA_UPLOAD_DISABLED", "Media upload is not configured");
         }

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import i18n, { displayLocale } from '../../i18n'
 import { getAdminCinemas, getReportSummary, type CinemaAdmin, type ReportSummary } from './adminApi'
 import { useAuth } from '../auth/AuthProvider'
+import './reportingCopy'
 
 const zone = 'Asia/Ho_Chi_Minh'
 const copy = {
@@ -78,6 +79,12 @@ export function AdminDashboardPage() {
   const [report, setReport] = useState<ReportSummary | null>(null)
   const [loadedFilter, setLoadedFilter] = useState({ from, to, cinemaId })
   const loadedFilterKey = `${loadedFilter.from}|${loadedFilter.to}|${loadedFilter.cinemaId}`
+  const reportHref = (movieId?: string) => {
+    const next = new URLSearchParams({ from: loadedFilter.from, to: loadedFilter.to, groupBy: movieId ? 'SHOWTIME' : 'DAY' })
+    if (loadedFilter.cinemaId) next.set('cinemaId', loadedFilter.cinemaId)
+    if (movieId) next.set('movieId', movieId)
+    return `/admin/reports?${next}`
+  }
   const [cinemas, setCinemas] = useState<CinemaAdmin[]>([])
   const [cinemasError, setCinemasError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -170,6 +177,7 @@ export function AdminDashboardPage() {
       {!reconciled && <p role="alert" className="mt-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm font-semibold text-amber-900">{d.mismatch}</p>}
       <section className="mt-6" aria-label={d.metrics}>
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-text-muted">{c.period} {loadedFilter.from} — {loadedFilter.to}{loadedFilterKey !== filterKey ? ` · ${c.stale}` : ''}</p>
+        <Link className="mb-4 inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-primary" to={reportHref()}>{i18n.t('reportDetails')}</Link>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard label={c.netRevenue} value={money.format(report.netRevenue)} previous={{ current: report.netRevenue, value: report.previousPeriod.netRevenue }} c={c} number={number} />
           <MetricCard label={c.bookings} value={number.format(report.bookings)} previous={{ current: report.bookings, value: report.previousPeriod.bookings }} c={c} number={number} />
@@ -199,7 +207,7 @@ export function AdminDashboardPage() {
           <p className="mt-1 text-xs text-text-secondary">{d.topHint}</p>
           {report.topMovies.length === 0 ? <p className="mt-5 text-sm text-text-secondary">{c.noTransactions}</p>
             : <ol className="mt-4 divide-y divide-border">{report.topMovies.map((movie, index) => <li className="flex justify-between gap-3 py-3 text-sm" key={movie.movieId}>
-              <span className="min-w-0"><span className="font-semibold">{index + 1}. {movie.title}</span><small className="block text-text-secondary">{number.format(movie.seatsSold)} {c.seatsSold.toLowerCase()}</small></span>
+              <span className="min-w-0"><Link className="font-semibold text-primary underline focus-visible:outline-2 focus-visible:outline-primary" to={reportHref(movie.movieId)}>{index + 1}. {movie.title}</Link><small className="block text-text-secondary">{number.format(movie.seatsSold)} {c.seatsSold.toLowerCase()}</small></span>
               <span className="shrink-0 font-semibold">{money.format(movie.netRevenue)}</span>
             </li>)}</ol>}
         </section>

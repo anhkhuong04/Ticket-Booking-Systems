@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đã hoàn tất các task P0 nền và LAK-200.2/200.3/200.5/200.7/200.8 trên nhánh `feat/p0-voucher-audit-security`; đang chốt 200.9 theo yêu cầu 2026-10-13. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
+> Đã hoàn tất các task P0 nền và LAK-200.2–200.9 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13. CSV (200.10) và nghiệm thu tổng thể (104/200.11) còn mở. `[x]` không thay cho nghiệm thu release.
 
 ## Quy ước và ràng buộc
 
@@ -45,7 +45,7 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 - [ ] **LAK-200 — Hoàn thành các task 200.0–200.11 và đạt nghiệm thu bên dưới.**
 
-> Thực hiện bằng `superpowers:executing-plans` và TDD. User đã chọn P0 + phụ thuộc backend tối thiểu, nhánh riêng tại thư mục hiện tại; các đề xuất quota/quyền/tổng tiền 0 được đưa vào canonical spec trước code.
+> Thực hiện theo AGENTS.md và các skill LAK, test theo rủi ro trước implementation. User đã chọn nhánh riêng tại thư mục hiện tại; quota/quyền/tổng tiền 0 được đưa vào canonical spec trước code, sau đó triển khai P0 và 200.2–200.9 theo yêu cầu.
 
 **Goal:** Admin vận hành voucher an toàn, truy vết thay đổi và phân tích/xuất số liệu đúng payment/refund, đúng phạm vi rạp.
 
@@ -136,48 +136,36 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 ### LAK-200.5 — Preview voucher và retry an toàn phía khách (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.4. **Files:** thêm `frontend/src/features/booking/voucherApi.ts`, `VoucherEntry.tsx` và test; sửa `reservation/SeatSelectionPage.tsx`, test hiện hữu, `booking/CheckoutPage.tsx` khi cần trình bày snapshot, `shared/i18n/apiError.ts` và `i18n.ts`.
-- [x] Viết test mã đúng/sai, preview stale khi đổi mã/ghế, quota mất sau preview, hold hết hạn, network timeout và retry cùng key/payload.
-- [x] Giữ input trước khi tạo booking như source; đồng bộ C09/wireframe ở 200.0. Áp dụng/xóa mã chỉ thay preview; show totals từ server, note preview chưa giữ lượt. Booking tạo rồi chỉ đọc snapshot, không có API đổi voucher ngầm.
-- [x] Chặn đổi payload khi checkout chưa chắc chắn; chỉ cấp key mới sau lỗi xác định theo contract. Preview không reset countdown hoặc tạo booking; hỗ trợ mobile/keyboard/aria-live lỗi, chạy FE checks; commit `feat: preview vouchers before checkout`.
-- **Kiểm tra:** frontend lint/typecheck/64 test/build đạt; có regression cho quota mất sau preview, hold expiry và replay checkout sau GET hold 410.
+- [x] Preview tại C05 hiển thị totals server, mất hiệu lực khi đổi mã/hold; không giữ quota/reset countdown. Booking đã tạo chỉ đọc snapshot. Lỗi quota xác định cho sửa mã/key mới; checkout chưa chắc chắn khóa payload và replay cùng key cả khi GET hold báo hết hạn.
+- **Files:** `VoucherEntry.tsx`, `voucherApi.ts`, `voucherCopy.ts`, `SeatSelectionPage.tsx`, mapping lỗi và test. Commit `8c7c193`; sửa feedback sau preview `4f9686e`.
+- **Kiểm tra:** mã đúng/sai, stale preview, mất quota, hold expiry, timeout/reload/replay và lỗi riêng tư; full FE đạt 73 test ở đợt cuối.
 
-### LAK-200.6 — Khép kín quota theo lifecycle đã duyệt (P0)
+### LAK-200.6 — Khép kín quota theo lifecycle đã duyệt (P0, hoàn tất)
 
-- **Phụ thuộc:** 200.0, 200.4; policy phải được chốt trước task. **Files:** sửa `VoucherRedemption.java`, `JdbcVoucherRedemption.java`, `booking/application/BookingPaymentAccess.java`, `booking/infrastructure/JdbcBookingCheckout.java`, `payment/infrastructure/JdbcPaymentManagement.java`, `refund/infrastructure/JdbcRefundManagement.java`; migration mới thêm reason cho restoration nếu policy mở rộng được duyệt.
-- **Interface:** mở rộng `restoreForRefund(bookingId,at)` bằng `releaseForTerminalBooking(bookingId,terminalAt,reason)` nếu duyệt expiry restoration; booking orchestration gọi voucher, payment không ghi bảng voucher trực tiếp. Giữ restored_at và lịch sử redemption để tương thích.
-- [x] Viết `voucher/infrastructure/VoucherLifecycleConcurrencyIT.java`: expiry/refund/hủy suất đồng thời chỉ giảm quota một lần; replay không âm, tổng/user count đồng nhất, hết hạn mã không restore, payment trễ không phát vé/restore lần hai, audit/transaction rollback.
-- [x] Thống nhất lock order voucher → redemption trong mọi đường khôi phục (checkout vốn khóa voucher), ngoài payment/booking/ticket/seat locks; test race với checkout/expiry và giới hạn timeout để phát hiện deadlock. Race update/redeem thuộc 200.2 (P1).
-- [x] Nếu chọn giữ baseline, giữ hành vi quota và bổ sung docs/test cho booking unpaid/late-payment; nếu duyệt mở rộng, thêm terminal release theo application contract trong transaction và snapshot thời điểm đã chốt. Không thêm state machine/free-ticket flow.
-- [x] Chạy concurrency + BookingCheckoutIT/PaymentWorkflowIT/RefundWorkflowIT; commit `fix: enforce voucher quota lifecycle`.
+- [x] Khôi phục tổng/user tối đa một lần khi refund được chấp nhận hoặc booking unpaid hết hạn/hủy suất, chỉ khi mã còn hạn tại mốc hiệu lực. Giữ redemption/restored_at/reason; payment trễ không phát vé hoặc restore lần hai. Lock order voucher → redemption, cùng transaction nghiệp vụ.
+- **Files:** booking/payment/refund/voucher application ports/adapters, V26 restoration context. Đã hoàn tất từ đợt P0; không triển khai lại.
+- **Kiểm tra:** `VoucherLifecycleConcurrencyIT` 10 test, checkout/payment/refund regression và full BE 218 test đạt.
 
 ### LAK-200.7 — Tra cứu audit backend và màn admin (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.1, 200.2, 200.6. **Files:** thêm `audit/application/AuditQuery.java`, `AuditSearchCriteria.java`, `AuditLogView.java`, `audit/infrastructure/JdbcAuditQuery.java`, `audit/api/AuditController.java`; thêm `frontend/src/features/admin/AdminAuditPage.tsx`, `auditApi.ts`; sửa route/menu/i18n.
-- **Interface:** `AuditQuery.search(criteria,authorizedScope): PageResponse<AuditLogView>`, `find(id,authorizedScope)`; scope từ backend, không dùng actorId filter để cấp quyền. Route `/admin/audit` cho SA/manager có scope.
-- [x] Viết `audit/infrastructure/AuditQueryIT.java` + `AdminAuditPage.test.tsx`: list/detail cùng quyền, manager scope rỗng/chéo rạp, log cũ/global bị ẩn, stable pagination, filter requestId/entity, metadata không chứa PII/secret.
-- [x] Chuyển các writer catalog/cinema/showtime/refund/operations/banner sang AuditRecord có scope snapshot; global user/catalog/banner/giá toàn hệ thống chỉ SA thấy. Trước/sau chỉ field thay đổi an toàn; audit không join entity mutable để xác định quyền lịch sử. Thêm action redeem/restore/update voucher; không log mọi preview lỗi gây spam.
-- [x] Tạo bảng filter URL, detail drawer chỉ đọc, link entity theo quyền, loading/empty/retry, keyboard/focus/mobile. Audit đọc/xuất có record riêng nếu spec yêu cầu, tránh tự ghi đệ quy mỗi request writer.
-- [x] Chạy test scope/rollback/audit và FE checks; commit `feat: add scoped audit log search`.
-- **Kiểm tra:** BE verify 49 unit + 125 integration + 22 concurrency, 0 lỗi/skip; FE lint/typecheck/66 test/build đạt. Đã thêm test timeout cho audit request độc lập và thu hẹp lock hủy suất để tránh FK deadlock. Browser QA thực tế vẫn thuộc 200.11.
+- [x] List/detail cùng quyền và filter bounded UTC, stable paging; manager chỉ CINEMA trong assignment, GLOBAL/UNKNOWN chỉ SA. Metadata legacy lọc key/value an toàn; không sửa log hoặc suy diễn quyền từ entity hiện tại.
+- [x] Writer có scope snapshot; request audit độc lập xử lý rạp chưa commit bằng UNKNOWN. Hủy suất chỉ khóa showtime để tránh FK deadlock. UI filter URL, detail drawer chỉ đọc, entity link đúng quyền, keyboard/focus/mobile/error/retry.
+- **Files:** audit query/controller/ports, các writer nguồn, `AdminAuditPage.tsx`/`auditApi.ts`, route/menu. Commit `e59c822`; BE 196 test và FE 66 test đạt tại commit, toàn bộ regression cuối vẫn đạt.
 
 ### LAK-200.8 — Báo cáo breakdown và voucher backend (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.0, 200.4, 200.6. **Files:** `ReportingController.java`, `ReportingQuery.java`; `ReportQueryService.java`, `ReportingMetricsCollector.java`, criteria/DTO trong application thay `JdbcReportingQuery.java`; read ports/adapters payment/refund/booking/showtime/voucher/cinema/catalog/ticketing, V27 index booking cursor.
-- **Interfaces:** `breakdown(criteria,authorizedScope): ReportBreakdown`, `vouchers(criteria,authorizedScope): VoucherReport`; response có totals/asOf/content/page metadata. Read port dự kiến: `payment/application/PaymentReportingQuery.java`, `refund/application/RefundReportingQuery.java`, `booking/application/BookingReportingQuery.java`, `showtime/application/ShowtimeReportingQuery.java`, `voucher/application/VoucherReportingQuery.java`, adapter JDBC tương ứng trong infrastructure từng module. Chốt signature/DTO nguồn tại 200.0, trả aggregate facts theo dimension/filter, không trả toàn bộ entity hoặc tải cả bảng lên Java.
-- [x] Viết `reporting/infrastructure/ReportingBreakdownIT.java`, `VoucherReportingIT.java`; mở rộng `ReportingSummaryIT.java`: một booking nhiều ghế/multiple payment attempt, refund khác kỳ/net âm, mốc 00:00 Việt Nam, canceled/blocked/mẫu số 0, manager scope rỗng, voucher restored không xóa lịch sử discount paid.
-- [x] Dùng chung metric/filter logic với summary; di chuyển phần SQL nguồn có liên quan sau application port, giữ contract summary cũ. Tổng/revenue/refund/ghế/occupancy và trang dữ liệu cùng REPEATABLE_READ; breakdown có dòng refund-only và suất không giao dịch nhưng có capacity, không mất chúng do inner join chỉ payment.
-- [x] Pagination/sort allowlist và ID tie-breaker; group DAY zero-fill; total tính toàn filter, không cộng một trang. Scope/movie filter áp đồng nhất cả payment/refund/showtime; không cộng occupancy của nhiều dòng.
-- [x] EXPLAIN ANALYZE với fixture nhiều rạp/suất/payment/refund, ghi kết quả trước/sau index; chạy BE regression/ArchUnit; commit `feat: add detailed revenue and voucher reports`.
-- **Kiểm tra:** `cmd /c mvnw.cmd clean verify` — 49 unit + 147 integration + 22 concurrency, 0 lỗi/skip. Snapshot concurrent refund, summary regression và fixture 20 rạp/20.000 payment-refund đạt; query plan tại `docs/BE/reporting-query-performance.md`. Default sort theo date/UUID key, batch 500 và page storage tối đa 100.
+- [x] Breakdown DAY/MOVIE/CINEMA/SHOWTIME, voucher report, scoped movie options và summary dùng chung định nghĩa metric. Net âm hợp lệ; refund-only/capacity-only/zero-fill; discount từ booking snapshot, lifecycle theo redeemedAt/restoredAt. Totals toàn filter, không cộng một trang.
+- [x] Application điều phối qua read port module nguồn, REPEATABLE_READ read-only, source batch 500, DAY tối đa 366 aggregate, page tối đa 100 và top-5 heap. Sort date/UUID key ổn định; SQL JOIN xuyên module của summary đã được thay bằng port, gồm alerts.
+- **Files:** `ReportQueryService.java`, `ReportingMetricsCollector.java`, DTO/criteria/controller, source ports/adapters và V27. Commit `2b00c5b`. `docs/BE/reporting-query-performance.md` có EXPLAIN trước/sau hai index với 20 rạp/20.000 payment-refund.
+- **Kiểm tra:** `cmd /c mvnw.cmd clean verify` — 49 unit + 147 integration + 22 concurrency, 0 lỗi/skip; có concurrent refund snapshot, summary, scope, migration và performance fixture.
 
-### LAK-200.9 — Màn Reports A12 và drill-down (P1)
+### LAK-200.9 — Màn Reports A12 và drill-down (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.8. **Files:** thêm `frontend/src/features/admin/AdminReportsPage.tsx`, `ReportBreakdownTable.tsx`, `reportingApi.ts` và test; sửa `App.tsx`, `AdminShell.tsx`, `AdminDashboardPage.tsx`, `i18n.ts`.
-- [ ] Viết test date/cinema/movie/group filter URL, scope manager, pagination tổng không đổi, net âm, occupancy mẫu số 0, stale response, voucher metric đúng nhãn và retry.
-- [ ] Bật `/admin/reports`, dùng A12 layout: filter, KPI, chart nếu có ích, breakdown table và tab voucher. Drill-down dashboard giữ filter; server cấp totals, FE không tính từ trang bảng hoặc Top 5. Time/payment metrics và occupancy theo start_at phải có nhãn rõ.
-- [ ] Chọn rạp đúng scope, format timezone/VND/Việt-Anh, loading/empty/error/retry, mobile/focus/semantic table. Với báo cáo nhiều trang chưa thể so tổng dòng với total, không báo lệch giả; kiểm tra reconciliation với dữ liệu đầy đủ hoặc server-provided totals.
-- [ ] Chạy FE checks/regression dashboard; commit `feat: add detailed admin reports screen`.
+- [x] `/admin/reports` cho SA/manager; filter date/cinema/movie/group/tab/page trên URL, chỉ tùy chọn đúng scope. KPI dùng totals server, chart ghi rõ phạm vi trang, bảng semantic; voucher metric có nhãn payment/quota riêng, không occupancy/ROI. Dashboard giữ filter snapshot khi drill-down.
+- [x] Giờ Việt Nam/VND/Việt-Anh, loading skeleton, empty/error/retry, keyboard tabs, mobile drawer/focus và table scroll. Cache chỉ giữ khi cùng filter, có nhãn snapshot cũ; 401/403 xóa cache. Không đối chiếu giả tổng một trang với totals.
+- **Files:** `AdminReportsPage.tsx`, `ReportBreakdownTable.tsx`, `reportingApi.ts`/copy/tests; App/Shell/Dashboard và docs FE.
+- **Kiểm tra:** frontend lint/typecheck/73 test/build đạt; Vite còn warning bundle >500 kB, lint chỉ warning cũ. Browser QA thực tế chưa chạy được vì inventory tool không có browser; nghiệm thu này ở 200.11. CSV ở 200.10.
+
 
 ### LAK-200.10 — CSV báo cáo/audit có giới hạn và truy vết (P1)
 
@@ -212,8 +200,8 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 ## Bằng chứng triển khai đến 2026-10-13
 
-- Nhánh `feat/p0-voucher-audit-security`; 100/200.0/200.1/200.2/200.3/200.4/200.6 đã đạt. 104/200.11 chờ đủ P1 theo yêu cầu user.
-- Backend sau 200.2: `cmd /c mvnw.cmd verify` — 49 unit + 116 integration + 22 concurrency, 0 lỗi/skip. Frontend sau 200.3: lint/typecheck/58 test/build đạt; Vitest giới hạn 2 workers để tránh timeout khi chạy đồng thời trên máy hiện tại. Vite còn warning bundle >500 kB.
+- Nhánh `feat/p0-voucher-audit-security`; 100/200.0–200.9 đã đạt. CSV 200.10 còn mở; 104/200.11 chờ đủ P1 theo yêu cầu user.
+- Backend cuối đợt: `cmd /c mvnw.cmd clean verify` — 49 unit + 147 integration + 22 concurrency, 0 lỗi/skip. Frontend `npm run lint && npm run typecheck && npm test && npm run build` — 73 test đạt; Vitest giới hạn 2 workers. Vite còn warning bundle >500 kB và 8 lint warning cũ.
 - Browser QA desktop/mobile chưa chạy được vì phiên này không có browser điều khiển khả dụng; kiểm tra này vẫn nằm trong 200.11.
 - RED/GREEN: audit immutability/context, preview scope/quota, terminal restoration/concurrency, production unsafe config/secret leakage, byte upload và client backend transport đã được tái hiện trước sửa.
 - 4 lỗi baseline do fixture dùng chung được sửa bằng listener dọn container test; scheduler tắt ở profile test, job được gọi rõ trong test để tránh race.

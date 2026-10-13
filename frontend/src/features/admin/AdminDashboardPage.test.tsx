@@ -57,6 +57,10 @@ describe('AdminDashboardPage', () => {
     expect(screen.getByRole('link', { name: /Đối soát thanh toán/ })).toHaveAttribute('href',
       '/admin/bookings?exception=PAYMENT_REVIEW&cinemaId=cinema-1')
     expect(summary).toHaveBeenCalledWith({ from: '2026-09-17', to: '2026-09-17', cinemaId: 'cinema-1' })
+    const details = new URL(screen.getByRole('link', { name: 'Báo cáo chi tiết' }).getAttribute('href') ?? '', 'https://lak.test')
+    expect(Object.fromEntries(details.searchParams)).toEqual({ from: '2026-09-17', to: '2026-09-17', cinemaId: 'cinema-1', groupBy: 'DAY' })
+    const movie = new URL(screen.getByRole('link', { name: /Phim thử nghiệm/ }).getAttribute('href') ?? '', 'https://lak.test')
+    expect(Object.fromEntries(movie.searchParams)).toEqual({ from: '2026-09-17', to: '2026-09-17', cinemaId: 'cinema-1', movieId: 'movie-1', groupBy: 'SHOWTIME' })
   })
 
   it('warns when daily revenue does not reconcile and supports retry after an API error', async () => {

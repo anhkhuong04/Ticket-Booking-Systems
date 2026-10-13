@@ -1486,6 +1486,8 @@ Lock/unlock phải có confirmation.
 
 Breakdown DAY/MOVIE/CINEMA/SHOWTIME và bảng voucher riêng; filter date/cinema/movie/group trên URL, scope do backend cấp. KPI dùng totals toàn filter, không cộng một trang. CSV toàn filter trong giới hạn server, hiện busy/cancel/retry, không lưu file JSON lỗi. Nhãn phân biệt paidAt/refundedAt/startAt và redeemedAt/restoredAt; occupancy không áp cho voucher, net âm là hợp lệ.
 
+Màn Reports đã có tab doanh thu/voucher, KPI, chart dữ liệu trang hiện tại và bảng phân trang. Chart ghi rõ phạm vi trang; KPI luôn toàn filter. Date/cinema/movie/group và page nằm trên URL, dashboard drill-down dùng filter của snapshot đang hiển thị. Tùy chọn phim đọc từ `/api/admin/reports/movies`, gồm lịch sử archived đúng scope, phân trang và nút tải thêm. Refresh cùng filter giữ snapshot cũ có nhãn khi mất mạng; 401/403 xóa dữ liệu cache. Mobile dùng filter drawer, keyboard tab/focus và bảng cuộn ngang. CSV được triển khai riêng tại LAK-200.10.
+
 ### Audit — `/admin/audit` (màn P1 bổ sung)
 
 Bảng chỉ đọc với time/cinema/action/actor/entity/requestId filter và pagination; detail drawer hiển thị metadata allowlist. Manager chỉ CINEMA trong scope, global/unknown chỉ SA. Có loading/empty/error/retry, keyboard/focus/mobile; link entity và CSV áp cùng quyền, không hiển thị PII hoặc token.

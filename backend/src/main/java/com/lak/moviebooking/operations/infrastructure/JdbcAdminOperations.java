@@ -77,13 +77,13 @@ class JdbcAdminOperations implements AdminOperations {
     @Override @Transactional public void retryFailedRefund(UUID actorId, UUID refundId, Set<UUID> scope) {
         AdminRefundView value=refund(refundId,scope); Instant now=clock.instant(); int updated=jdbc.update("UPDATE refunds SET status='REQUESTED',next_attempt_at=?,last_error_code=NULL,updated_at=? WHERE id=? AND status='REFUND_FAILED'", at(now),at(now),refundId);
         if(updated!=1) throw ApplicationException.businessRule("REFUND_RETRY_INVALID","Refund is not eligible for retry");
-        audit.record(actorId,"REFUND_MANUAL_RETRY_REQUESTED","refund",refundId,Map.of("bookingCode",value.bookingCode())); }
+        audit.recordScoped(actorId,"REFUND_MANUAL_RETRY_REQUESTED","refund",refundId,value.cinemaId(),Map.of("bookingCode",value.bookingCode(),"beforeStatus","REFUND_FAILED","afterStatus","REQUESTED")); }
     @Override @Transactional public void setUserLocked(UUID actorId, UUID userId, boolean locked) {
         if(actorId.equals(userId)) throw ApplicationException.businessRule("SELF_ACCOUNT_LOCK","You cannot change your own account status");
         Instant now=clock.instant(); int updated=jdbc.update("UPDATE users SET status=?,updated_at=? WHERE id=? AND status<>?",locked?"LOCKED":"ACTIVE",at(now),userId,locked?"LOCKED":"ACTIVE");
         if(updated!=1) throw ApplicationException.businessRule("USER_STATUS_UNCHANGED","User status cannot be changed");
         if(locked) jdbc.update("UPDATE refresh_tokens SET revoked_at=?,revocation_reason='REUSE_DETECTED',updated_at=? WHERE user_id=? AND revoked_at IS NULL",at(now),at(now),userId);
-        audit.record(actorId,locked?"USER_LOCKED":"USER_UNLOCKED","user",userId,Map.of()); }
+        audit.recordGlobal(actorId,locked?"USER_LOCKED":"USER_UNLOCKED","user",userId,Map.of()); }
     private String bookingExceptionSql(String exception, List<Object> args) {
         if (exception == null || exception.isBlank()) return "TRUE";
         return switch (exception) {

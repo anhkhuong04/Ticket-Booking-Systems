@@ -24,6 +24,7 @@ import { UserDashboardPage } from './features/account/UserDashboardPage'
 import { CustomerProfilePage } from './features/account/CustomerProfilePage'
 import { BillingPreferencesPage } from './features/account/BillingPreferencesPage'
 import { AdminVouchersPage } from './features/admin/AdminVouchersPage'
+import { AdminAuditPage } from './features/admin/AdminAuditPage'
 
 function RoleShell() {
   const { t } = useTranslation()
@@ -74,6 +75,7 @@ function App() {
         <Route path="/admin/refunds" element={<AdminRefundsPage />} />
         <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/vouchers" element={<AdminVouchersPage />} /></Route>
         <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/audit" element={<AdminAuditPage />} />
       </Route>
     </Route>
     <Route element={<ProtectedRoute roles={['TICKET_STAFF', 'SUPER_ADMIN']} />}><Route path="/staff/scanner" element={<StaffScannerPage />} /></Route>

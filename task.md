@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đã hoàn tất các task P0 nền và LAK-200.2/200.3 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
+> Đã hoàn tất các task P0 nền và LAK-200.2/200.3/200.5/200.7 trên nhánh `feat/p0-voucher-audit-security`; đang triển khai 200.8/200.9 theo yêu cầu 2026-10-13. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
 
 ## Quy ước và ràng buộc
 
@@ -151,14 +151,15 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [x] Nếu chọn giữ baseline, giữ hành vi quota và bổ sung docs/test cho booking unpaid/late-payment; nếu duyệt mở rộng, thêm terminal release theo application contract trong transaction và snapshot thời điểm đã chốt. Không thêm state machine/free-ticket flow.
 - [x] Chạy concurrency + BookingCheckoutIT/PaymentWorkflowIT/RefundWorkflowIT; commit `fix: enforce voucher quota lifecycle`.
 
-### LAK-200.7 — Tra cứu audit backend và màn admin (P1)
+### LAK-200.7 — Tra cứu audit backend và màn admin (P1, hoàn tất)
 
 - **Phụ thuộc:** 200.1, 200.2, 200.6. **Files:** thêm `audit/application/AuditQuery.java`, `AuditSearchCriteria.java`, `AuditLogView.java`, `audit/infrastructure/JdbcAuditQuery.java`, `audit/api/AuditController.java`; thêm `frontend/src/features/admin/AdminAuditPage.tsx`, `auditApi.ts`; sửa route/menu/i18n.
 - **Interface:** `AuditQuery.search(criteria,authorizedScope): PageResponse<AuditLogView>`, `find(id,authorizedScope)`; scope từ backend, không dùng actorId filter để cấp quyền. Route `/admin/audit` cho SA/manager có scope.
-- [ ] Viết `audit/infrastructure/AuditQueryIT.java` + `AdminAuditPage.test.tsx`: list/detail cùng quyền, manager scope rỗng/chéo rạp, log cũ/global bị ẩn, stable pagination, filter requestId/entity, metadata không chứa PII/secret.
-- [ ] Chuyển các writer catalog/cinema/showtime/refund/operations/banner sang AuditRecord có scope snapshot; global user/catalog/banner/giá toàn hệ thống chỉ SA thấy. Trước/sau chỉ field thay đổi an toàn; audit không join entity mutable để xác định quyền lịch sử. Thêm action redeem/restore/update voucher; không log mọi preview lỗi gây spam.
-- [ ] Tạo bảng filter URL, detail drawer chỉ đọc, link entity theo quyền, loading/empty/retry, keyboard/focus/mobile. Audit đọc/xuất có record riêng nếu spec yêu cầu, tránh tự ghi đệ quy mỗi request writer.
-- [ ] Chạy test scope/rollback/audit và FE checks; commit `feat: add scoped audit log search`.
+- [x] Viết `audit/infrastructure/AuditQueryIT.java` + `AdminAuditPage.test.tsx`: list/detail cùng quyền, manager scope rỗng/chéo rạp, log cũ/global bị ẩn, stable pagination, filter requestId/entity, metadata không chứa PII/secret.
+- [x] Chuyển các writer catalog/cinema/showtime/refund/operations/banner sang AuditRecord có scope snapshot; global user/catalog/banner/giá toàn hệ thống chỉ SA thấy. Trước/sau chỉ field thay đổi an toàn; audit không join entity mutable để xác định quyền lịch sử. Thêm action redeem/restore/update voucher; không log mọi preview lỗi gây spam.
+- [x] Tạo bảng filter URL, detail drawer chỉ đọc, link entity theo quyền, loading/empty/retry, keyboard/focus/mobile. Audit đọc/xuất có record riêng nếu spec yêu cầu, tránh tự ghi đệ quy mỗi request writer.
+- [x] Chạy test scope/rollback/audit và FE checks; commit `feat: add scoped audit log search`.
+- **Kiểm tra:** BE verify 49 unit + 125 integration + 22 concurrency, 0 lỗi/skip; FE lint/typecheck/66 test/build đạt. Đã thêm test timeout cho audit request độc lập và thu hẹp lock hủy suất để tránh FK deadlock. Browser QA thực tế vẫn thuộc 200.11.
 
 ### LAK-200.8 — Báo cáo breakdown và voucher backend (P1)
 

@@ -5,7 +5,7 @@ import java.util.Set;
 
 import com.lak.moviebooking.common.security.AuthenticatedPrincipal;
 
-public interface CinemaScopeAuthorizer {
+public interface CinemaScopeAuthorizer extends com.lak.moviebooking.audit.application.AuditReadAuthorization {
 
     void requireAccess(AuthenticatedPrincipal actor, UUID cinemaId);
 

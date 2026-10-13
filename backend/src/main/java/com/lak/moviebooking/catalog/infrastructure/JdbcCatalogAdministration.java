@@ -57,7 +57,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
                 nullable(command.country()), nullable(command.director()), now, now);
         replaceGenres(movieId, command.genreIds());
         replaceCast(movieId, command.castMembers());
-        auditLogWriter.record(actorId, "MOVIE_CREATED", "movie", movieId, Map.of("status", command.status()));
+        auditLogWriter.recordGlobal(actorId, "MOVIE_CREATED", "movie", movieId, Map.of("status", command.status()));
         return findMovie(movieId);
     }
 
@@ -66,6 +66,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
     public MovieDetail updateMovie(UUID actorId, UUID movieId, MovieWriteCommand command) {
         validate(command);
         requireMovie(movieId);
+        String before = jdbcTemplate.queryForObject("SELECT status FROM movies WHERE id=? FOR UPDATE", String.class, movieId);
         int changed = jdbcTemplate.update("""
                 UPDATE movies SET title = ?, description = ?, duration_minutes = ?, age_rating = ?, release_date = ?,
                     poster_url = ?, trailer_url = ?, status = ?, country = ?, director = ?, updated_at = ? WHERE id = ?
@@ -77,7 +78,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         }
         replaceGenres(movieId, command.genreIds());
         replaceCast(movieId, command.castMembers());
-        auditLogWriter.record(actorId, "MOVIE_UPDATED", "movie", movieId, Map.of("status", command.status()));
+        auditLogWriter.recordGlobal(actorId, "MOVIE_UPDATED", "movie", movieId, com.lak.moviebooking.audit.application.AuditRecord.statusChanges(before, command.status()));
         return findMovie(movieId);
     }
 
@@ -89,7 +90,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
             throw ApplicationException.conflict("MOVIE_HAS_OPEN_SHOWTIMES", "Close or cancel open showtimes before archiving this movie");
         }
         jdbcTemplate.update("UPDATE movies SET status = 'ARCHIVED', updated_at = ? WHERE id = ?", now(), movieId);
-        auditLogWriter.record(actorId, "MOVIE_ARCHIVED", "movie", movieId, Map.of());
+        auditLogWriter.recordGlobal(actorId, "MOVIE_ARCHIVED", "movie", movieId, Map.of());
     }
 
     @Override
@@ -99,7 +100,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         UUID genreId = UUID.randomUUID();
         jdbcTemplate.update("INSERT INTO genres (id, name, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
                 genreId, command.name().trim(), command.slug().trim(), now(), now());
-        auditLogWriter.record(actorId, "GENRE_CREATED", "genre", genreId, Map.of());
+        auditLogWriter.recordGlobal(actorId, "GENRE_CREATED", "genre", genreId, Map.of());
         return new GenreSummary(genreId, command.name().trim(), command.slug().trim());
     }
 
@@ -112,7 +113,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         if (changed != 1) {
             throw ApplicationException.notFound("GENRE_NOT_FOUND", "Genre was not found");
         }
-        auditLogWriter.record(actorId, "GENRE_UPDATED", "genre", genreId, Map.of());
+        auditLogWriter.recordGlobal(actorId, "GENRE_UPDATED", "genre", genreId, Map.of());
         return new GenreSummary(genreId, command.name().trim(), command.slug().trim());
     }
 
@@ -126,7 +127,7 @@ class JdbcCatalogAdministration implements CatalogAdministration {
         if (jdbcTemplate.update("DELETE FROM genres WHERE id = ?", genreId) != 1) {
             throw ApplicationException.notFound("GENRE_NOT_FOUND", "Genre was not found");
         }
-        auditLogWriter.record(actorId, "GENRE_DELETED", "genre", genreId, Map.of());
+        auditLogWriter.recordGlobal(actorId, "GENRE_DELETED", "genre", genreId, Map.of());
     }
 
     private MovieDetail findMovie(UUID movieId) {

@@ -40,4 +40,8 @@ Booking xây eligibility context qua showtime/reservation contract rồi gọi v
 
 AuditRecord là contract ghi theo scope snapshot tại thời điểm hành động, giữ overload cũ ở scope UNKNOWN để tương thích. Không join entity hiện tại để suy diễn quyền của log lịch sử.
 
+AuditReadAuthorization là output port của audit do authorization triển khai, tránh vòng audit → authorization → audit. AuditCinemaVisibility do cinema triển khai chỉ kiểm tra FK có thể tham chiếu trong transaction request độc lập: rạp chưa nhìn thấy (ví dụ caller vừa tạo nhưng chưa commit) ghi UNKNOWN, tránh chờ transaction caller đang bị tạm dừng. Audit mutation vẫn dùng scope CINEMA trong transaction nghiệp vụ.
+
+Hủy suất chỉ khóa row `showtimes` bằng `FOR UPDATE OF s`; không khóa các row cinema/movie/auditorium trong JOIN đọc label. Lock toàn JOIN có thể chặn FK rạp của audit request REQUIRES_NEW trong lúc transaction caller bị tạm dừng.
+
 Reporting chi tiết là phần P1 chưa triển khai. Read contract thuộc application module dữ liệu, DTO nguồn không phụ thuộc reporting. Thiết kế baseline dùng payment/refund aggregate theo booking ID trong các batch có giới hạn, booking cung cấp dimension và item count, showtime cung cấp capacity/occupancy; reporting kết hợp theo dimension dưới REPEATABLE_READ. Query/count/totals dùng cùng predicate và snapshot. Không chuyển JOIN xuyên module sang adapter khác để né ownership. Nếu không đáp ứng giới hạn bộ nhớ/truy vấn đo được, cần thiết kế projection reporting qua outbox trước implementation; không tự chọn BI/materialized view. Summary SQL hiện hữu là debt cần xử lý khi làm LAK-200.8.

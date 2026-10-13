@@ -54,7 +54,7 @@ class CloudinaryMediaUploadSignatureIssuer implements MediaUploadSignatureIssuer
         }
         long timestamp = clock.instant().getEpochSecond();
         String values = "folder=" + properties.folder() + "&timestamp=" + timestamp + properties.apiSecret();
-        auditLogWriter.record(actorId, "MEDIA_UPLOAD_SIGNATURE_ISSUED", "media_upload", null,
+        auditLogWriter.recordGlobal(actorId, "MEDIA_UPLOAD_SIGNATURE_ISSUED", "media_upload", null,
                 Map.of("contentType", request.contentType(), "sizeBytes", Long.toString(request.sizeBytes())));
         return new MediaUploadSignature(properties.cloudName(), properties.apiKey(), properties.folder(), resourceType, timestamp, sha1(values));
     }

@@ -47,6 +47,8 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
     private final BookingProperties properties;
     private final Clock clock;
     private final BookingVoucherContextResolver voucherContexts;
+    private final com.lak.moviebooking.showtime.application.ShowtimeBookingQuery showtimes;
+    private final com.lak.moviebooking.cinema.application.CinemaShowtimeQuery cinemas;
 
     JdbcBookingCheckout(
             JdbcTemplate jdbcTemplate,
@@ -55,7 +57,9 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
             VoucherRedemption voucherRedemption,
             OutboxEventWriter outboxEventWriter,
             BookingProperties properties,
-            Clock clock, BookingVoucherContextResolver voucherContexts) {
+            Clock clock, BookingVoucherContextResolver voucherContexts,
+            com.lak.moviebooking.showtime.application.ShowtimeBookingQuery showtimes,
+            com.lak.moviebooking.cinema.application.CinemaShowtimeQuery cinemas) {
         this.jdbcTemplate = jdbcTemplate;
         this.seatHoldManagement = seatHoldManagement;
         this.seatInventory = seatInventory;
@@ -64,6 +68,8 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
         this.properties = properties;
         this.clock = clock;
         this.voucherContexts = voucherContexts;
+        this.showtimes = showtimes;
+        this.cinemas = cinemas;
     }
 
     @Override
@@ -137,12 +143,15 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
     @Override
     public CustomerRefundBooking lockForCustomerRefund(UUID bookingId) {
         return jdbcTemplate.query("""
-                SELECT booking.id,booking.user_id,booking.status,booking.total_amount,showtime.start_at
-                FROM bookings booking JOIN showtimes showtime ON showtime.id=booking.showtime_id
+                SELECT booking.id,booking.user_id,booking.status,booking.total_amount,booking.showtime_id
+                FROM bookings booking
                 WHERE booking.id=? FOR UPDATE OF booking
-                """, (resultSet, rowNumber) -> new CustomerRefundBooking(
+                """, (resultSet, rowNumber) -> {
+                var showtime = showtimes.find(resultSet.getObject("showtime_id", UUID.class));
+                return new CustomerRefundBooking(
                 resultSet.getObject("id", UUID.class), resultSet.getObject("user_id", UUID.class),
-                resultSet.getString("status"), resultSet.getLong("total_amount"), instant(resultSet, "start_at")), bookingId)
+                resultSet.getString("status"), resultSet.getLong("total_amount"), showtime.startAt(), cinemas.findAuditorium(showtime.auditoriumId()).cinemaId());
+                }, bookingId)
                 .stream().findFirst().orElseThrow(() -> ApplicationException.notFound("BOOKING_NOT_FOUND", "Booking was not found"));
     }
 

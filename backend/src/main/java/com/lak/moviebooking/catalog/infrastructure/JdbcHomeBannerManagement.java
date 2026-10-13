@@ -75,7 +75,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
                     ends_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, id, command.movieId(), command.imageUrl().trim(), nullable(command.altText()), command.mediaType(), command.status(),
                 command.sortOrder(), at(command.startsAt()), at(command.endsAt()), now, now);
-        audit.record(actorId, "HOME_BANNER_CREATED", "home_banner", id, Map.of("status", command.status()));
+        audit.recordGlobal(actorId, "HOME_BANNER_CREATED", "home_banner", id, Map.of("status", command.status()));
         return find(id);
     }
 
@@ -83,6 +83,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
     @Transactional
     public HomeBanner update(UUID actorId, UUID id, int version, HomeBannerCommand command) {
         validate(command);
+        HomeBanner before = find(id);
         int changed = jdbc.update("""
                 UPDATE home_banners SET movie_id = ?, image_url = ?, alt_text = ?, media_type = ?, status = ?, sort_order = ?,
                     starts_at = ?, ends_at = ?, version = version + 1, updated_at = ?
@@ -90,7 +91,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
                 """, command.movieId(), command.imageUrl().trim(), nullable(command.altText()), command.mediaType(), command.status(),
                 command.sortOrder(), at(command.startsAt()), at(command.endsAt()), now(), id, version);
         if (changed != 1) throw ApplicationException.conflict("BANNER_VERSION_CONFLICT", "Banner changed; reload and retry");
-        audit.record(actorId, "HOME_BANNER_UPDATED", "home_banner", id, Map.of("status", command.status()));
+        audit.recordGlobal(actorId, "HOME_BANNER_UPDATED", "home_banner", id, com.lak.moviebooking.audit.application.AuditRecord.statusChanges(before.status(), command.status()));
         return find(id);
     }
 
@@ -99,7 +100,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
     public void archive(UUID actorId, UUID id) {
         int changed = jdbc.update("UPDATE home_banners SET status = 'ARCHIVED', version = version + 1, updated_at = ? WHERE id = ? AND status <> 'ARCHIVED'", now(), id);
         if (changed != 1) throw ApplicationException.notFound("BANNER_NOT_FOUND", "Banner was not found");
-        audit.record(actorId, "HOME_BANNER_ARCHIVED", "home_banner", id, Map.of());
+        audit.recordGlobal(actorId, "HOME_BANNER_ARCHIVED", "home_banner", id, Map.of());
     }
 
     @Override
@@ -113,7 +114,7 @@ class JdbcHomeBannerManagement implements HomeBannerManagement {
         for (int i = 0; i < orderedIds.size(); i++) {
             jdbc.update("UPDATE home_banners SET sort_order = ?, version = version + 1, updated_at = ? WHERE id = ?", i, now(), orderedIds.get(i));
         }
-        audit.record(actorId, "HOME_BANNERS_REORDERED", "home_banner", null, Map.of("count", String.valueOf(orderedIds.size())));
+        audit.recordGlobal(actorId, "HOME_BANNERS_REORDERED", "home_banner", null, Map.of("count", String.valueOf(orderedIds.size())));
         return adminBanners();
     }
 

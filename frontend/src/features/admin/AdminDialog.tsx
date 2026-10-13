@@ -8,6 +8,7 @@ type Props = {
   children: ReactNode
   onClose: () => void
   size?: 'default' | 'large'
+  placement?: 'center' | 'drawer'
 }
 
 function focusableElements(container: HTMLElement): HTMLElement[] {
@@ -16,7 +17,7 @@ function focusableElements(container: HTMLElement): HTMLElement[] {
   )]
 }
 
-export function AdminDialog({ title, description, children, onClose, size = 'default' }: Props) {
+export function AdminDialog({ title, description, children, onClose, size = 'default', placement = 'center' }: Props) {
   const { t } = useTranslation()
   const dialogRef = useRef<HTMLElement>(null)
 
@@ -53,9 +54,9 @@ export function AdminDialog({ title, description, children, onClose, size = 'def
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="presentation">
+    <div className={`fixed inset-0 z-50 bg-slate-950/40 p-4 ${placement === 'drawer' ? 'flex justify-end' : 'grid place-items-center'}`} role="presentation">
       <button type="button" aria-label={t('adminCloseDialog', { defaultValue: 'Đóng hộp thoại' })} onClick={onClose} className="absolute inset-0 cursor-default" />
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title" className={`relative z-10 max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-2xl border border-border bg-surface shadow-xl ${size === 'large' ? 'max-w-4xl' : 'max-w-xl'}`}>
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title" className={`relative z-10 max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-2xl border border-border bg-surface shadow-xl ${placement === 'drawer' ? 'h-full max-w-xl' : size === 'large' ? 'max-w-4xl' : 'max-w-xl'}`}>
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-4">
           <div>
             <h2 id="admin-dialog-title" className="text-lg font-bold text-text-primary">{title}</h2>

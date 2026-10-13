@@ -28,6 +28,19 @@ class AuditLogWriterIT extends AbstractIntegrationTest {
     @Autowired private PlatformTransactionManager transactions;
 
     @Test
+    @org.junit.jupiter.api.Timeout(value=10, threadMode=org.junit.jupiter.api.Timeout.ThreadMode.SEPARATE_THREAD)
+    void independentRequestDoesNotWaitOnAnUncommittedCinema() {
+        UUID cinema = UUID.randomUUID(), entity = UUID.randomUUID();
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> {
+            jdbc.update("INSERT INTO cinemas(id,name,address,city,timezone,status,created_at,updated_at) VALUES(?,?,?,?,?,'ACTIVE',now(),now())", cinema,"New cinema","Address","City","Asia/Ho_Chi_Minh");
+            cancellation.recordRequested(null, entity, cinema);
+            tx.setRollbackOnly();
+        });
+        assertThat(jdbc.queryForObject("SELECT scope_type FROM audit_logs WHERE entity_id=?", String.class, entity)).isEqualTo("UNKNOWN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM cinemas WHERE id=?", Long.class, cinema)).isZero();
+    }
+
+    @Test
     void persistsCinemaScopeAndRejectsUnprovableScope() {
         UUID cinema = UUID.randomUUID(), entity = UUID.randomUUID();
         jdbc.update("INSERT INTO cinemas(id,name,address,city,timezone,status,created_at,updated_at) VALUES(?,?,?,?,?,'ACTIVE',now(),now())",

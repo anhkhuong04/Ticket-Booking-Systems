@@ -17,6 +17,10 @@ public record AuditRecord(UUID actorId, String action, String entityType, UUID e
             "beforeUsageLimit", "afterUsageLimit", "beforePerUserLimit", "afterPerUserLimit",
             "beforeStartsAt", "afterStartsAt", "beforeEndsAt", "afterEndsAt",
             "beforeMovieIds", "afterMovieIds", "beforeCinemaIds", "afterCinemaIds");
+    public static boolean isSafeField(String field) { return SAFE_FIELDS.contains(field); }
+    public static Map<String, String> statusChanges(String before, String after) {
+        return java.util.Objects.equals(before, after) ? Map.of() : Map.of("beforeStatus", before, "afterStatus", after);
+    }
     public AuditRecord {
         if (action == null || !action.matches("[A-Z][A-Z0-9_]{0,119}")
                 || entityType == null || !entityType.matches("[a-z][a-z0-9_]{0,119}")

@@ -11,9 +11,9 @@ class JdbcShowtimeBookingQuery implements ShowtimeBookingQuery {
     JdbcShowtimeBookingQuery(JdbcTemplate jdbc) { this.jdbc=jdbc; }
     @Override
     public Context find(UUID showtimeId) {
-        return jdbc.query("SELECT movie_id,auditorium_id,status,sales_close_at FROM showtimes WHERE id=?",
+        return jdbc.query("SELECT movie_id,auditorium_id,status,sales_close_at,start_at FROM showtimes WHERE id=?",
                 (r,n)->new Context(r.getObject("movie_id",UUID.class),r.getObject("auditorium_id",UUID.class),
-                        r.getString("status"),r.getObject("sales_close_at",OffsetDateTime.class).toInstant()),showtimeId)
+                        r.getString("status"),r.getObject("sales_close_at",OffsetDateTime.class).toInstant(),r.getObject("start_at",OffsetDateTime.class).toInstant()),showtimeId)
                 .stream().findFirst().orElseThrow(() -> ApplicationException.notFound("SHOWTIME_NOT_FOUND","Showtime was not found"));
     }
 }

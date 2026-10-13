@@ -121,7 +121,7 @@ class JdbcRefundManagement implements RefundManagement {
         voucherRedemption.restoreForRefund(booking.id(), now);
         RefundView refund = requestRefund(booking.id(), payment.id(), payment.amount(), "CUSTOMER_REQUEST", "PAID", SeatRelease.SOLD);
         jdbcTemplate.update("UPDATE customer_refund_requests SET refund_id=? WHERE id=? AND refund_id IS NULL", refund.id(), request.id());
-        auditLogWriter.record(command.userId(), "CUSTOMER_REFUND_REQUESTED", "refund", refund.id(),
+        auditLogWriter.recordScoped(command.userId(), "CUSTOMER_REFUND_REQUESTED", "refund", refund.id(), booking.cinemaId(),
                 Map.of("bookingId", booking.id().toString()));
         return refund;
     }

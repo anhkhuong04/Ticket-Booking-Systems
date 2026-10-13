@@ -48,6 +48,7 @@ const navItems: AdminNavItem[] = [
   { to: '/admin/refunds', label: 'adminRefunds', icon: ReceiptText },
   { to: '/admin/vouchers', label: 'adminVouchers', icon: BadgePercent, superAdminOnly: true },
   { to: '/admin/users', label: 'adminUsers', icon: UsersRound },
+  { to: '/admin/audit', label: 'adminAudit', icon: ReceiptText },
   { to: '/admin/reports', label: 'adminReports', icon: BarChart3, disabled: true },
 ]
 

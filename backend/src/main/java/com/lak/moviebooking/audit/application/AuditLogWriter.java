@@ -7,4 +7,8 @@ import java.util.UUID;
 public interface AuditLogWriter {
 
     void record(UUID actorId, String action, String entityType, UUID entityId, Map<String, String> metadata);
+
+    default void record(AuditRecord record) {
+        record(record.actorId(), record.action(), record.entityType(), record.entityId(), record.metadata());
+    }
 }

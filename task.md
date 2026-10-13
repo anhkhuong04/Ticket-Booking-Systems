@@ -105,10 +105,10 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 - **Phụ thuộc:** 200.0. **Files:** thêm `audit/application/AuditRecord.java`, `audit/infrastructure/JdbcAuditLogWriter.java`; sửa `AuditLogWriter.java`, hai adapter audit hiện tại; migration mới `V24__extend_audit_context.sql` (kiểm tra số migration mới nhất khi bắt đầu).
 - **Interface:** bổ sung `AuditLogWriter.record(AuditRecord record)`; giữ overload cũ để chuyển tiếp. Record gồm actor/action/entity, scopeType GLOBAL|CINEMA|UNKNOWN, cinemaId, requestId, metadata đã allowlist; actor null cho job hệ thống.
-- [ ] Viết test `audit/infrastructure/AuditLogWriterIT.java`: context, JSON có quote/newline, rollback business mutation, denied/requested audit sống theo semantics hiện có, DB chặn UPDATE/DELETE.
-- [ ] Thêm scope/request_id, CHECK scope/cinema, index `(cinema_id,created_at DESC,id DESC)` và entity/time; log cũ UNKNOWN, trigger bất biến. Migration cần chạy bằng chủ schema, runtime không có quyền tắt trigger.
-- [ ] Dùng serializer JSON của stack thay nối chuỗi. Audit mutation cùng transaction; audit request/denial độc lập chỉ ở flow đã quy định, không biến mọi audit thành REQUIRES_NEW. Không ghi snapshot DTO/payload hoặc PII tự do.
-- [ ] Chạy test audit + migration + ArchitectureTests; commit `feat: add scoped immutable audit records`.
+- [x] Viết test `audit/infrastructure/AuditLogWriterIT.java`: context, JSON có quote/newline, rollback business mutation, denied/requested audit sống theo semantics hiện có, DB chặn UPDATE/DELETE.
+- [x] Thêm scope/request_id, CHECK scope/cinema, index `(cinema_id,created_at DESC,id DESC)` và entity/time; log cũ UNKNOWN, trigger bất biến. Migration cần chạy bằng chủ schema, runtime không có quyền tắt trigger.
+- [x] Dùng serializer JSON của stack thay nối chuỗi. Audit mutation cùng transaction; audit request/denial độc lập chỉ ở flow đã quy định, không biến mọi audit thành REQUIRES_NEW. Không ghi snapshot DTO/payload hoặc PII tự do.
+- [x] Chạy test audit + migration + ArchitectureTests; commit `feat: add scoped immutable audit records`.
 
 ### LAK-200.2 — Quản trị voucher backend (P1)
 

@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đã hoàn tất các task P0 nền và LAK-200.2/200.3/200.5/200.7 trên nhánh `feat/p0-voucher-audit-security`; đang triển khai 200.8/200.9 theo yêu cầu 2026-10-13. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
+> Đã hoàn tất các task P0 nền và LAK-200.2/200.3/200.5/200.7/200.8 trên nhánh `feat/p0-voucher-audit-security`; đang chốt 200.9 theo yêu cầu 2026-10-13. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
 
 ## Quy ước và ràng buộc
 
@@ -161,14 +161,15 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [x] Chạy test scope/rollback/audit và FE checks; commit `feat: add scoped audit log search`.
 - **Kiểm tra:** BE verify 49 unit + 125 integration + 22 concurrency, 0 lỗi/skip; FE lint/typecheck/66 test/build đạt. Đã thêm test timeout cho audit request độc lập và thu hẹp lock hủy suất để tránh FK deadlock. Browser QA thực tế vẫn thuộc 200.11.
 
-### LAK-200.8 — Báo cáo breakdown và voucher backend (P1)
+### LAK-200.8 — Báo cáo breakdown và voucher backend (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.0, 200.4, 200.6. **Files:** sửa `reporting/api/ReportingController.java`, `ReportingQuery.java`, `JdbcReportingQuery.java`; thêm `ReportingCriteria.java`, `ReportBreakdown.java`, `VoucherReport.java` trong application; thêm read contract/adapters ở module payment/refund/booking/showtime/voucher và migration index theo query plan.
+- **Phụ thuộc:** 200.0, 200.4, 200.6. **Files:** `ReportingController.java`, `ReportingQuery.java`; `ReportQueryService.java`, `ReportingMetricsCollector.java`, criteria/DTO trong application thay `JdbcReportingQuery.java`; read ports/adapters payment/refund/booking/showtime/voucher/cinema/catalog/ticketing, V27 index booking cursor.
 - **Interfaces:** `breakdown(criteria,authorizedScope): ReportBreakdown`, `vouchers(criteria,authorizedScope): VoucherReport`; response có totals/asOf/content/page metadata. Read port dự kiến: `payment/application/PaymentReportingQuery.java`, `refund/application/RefundReportingQuery.java`, `booking/application/BookingReportingQuery.java`, `showtime/application/ShowtimeReportingQuery.java`, `voucher/application/VoucherReportingQuery.java`, adapter JDBC tương ứng trong infrastructure từng module. Chốt signature/DTO nguồn tại 200.0, trả aggregate facts theo dimension/filter, không trả toàn bộ entity hoặc tải cả bảng lên Java.
-- [ ] Viết `reporting/infrastructure/ReportingBreakdownIT.java`, `VoucherReportingIT.java`; mở rộng `ReportingSummaryIT.java`: một booking nhiều ghế/multiple payment attempt, refund khác kỳ/net âm, mốc 00:00 Việt Nam, canceled/blocked/mẫu số 0, manager scope rỗng, voucher restored không xóa lịch sử discount paid.
-- [ ] Dùng chung metric/filter logic với summary; di chuyển phần SQL nguồn có liên quan sau application port, giữ contract summary cũ. Tổng/revenue/refund/ghế/occupancy và trang dữ liệu cùng REPEATABLE_READ; breakdown có dòng refund-only và suất không giao dịch nhưng có capacity, không mất chúng do inner join chỉ payment.
-- [ ] Pagination/sort allowlist và ID tie-breaker; group DAY zero-fill; total tính toàn filter, không cộng một trang. Scope/movie filter áp đồng nhất cả payment/refund/showtime; không cộng occupancy của nhiều dòng.
-- [ ] EXPLAIN ANALYZE với fixture nhiều rạp/suất/payment/refund, ghi kết quả trước/sau index; chạy BE regression/ArchUnit; commit `feat: add detailed revenue and voucher reports`.
+- [x] Viết `reporting/infrastructure/ReportingBreakdownIT.java`, `VoucherReportingIT.java`; mở rộng `ReportingSummaryIT.java`: một booking nhiều ghế/multiple payment attempt, refund khác kỳ/net âm, mốc 00:00 Việt Nam, canceled/blocked/mẫu số 0, manager scope rỗng, voucher restored không xóa lịch sử discount paid.
+- [x] Dùng chung metric/filter logic với summary; di chuyển phần SQL nguồn có liên quan sau application port, giữ contract summary cũ. Tổng/revenue/refund/ghế/occupancy và trang dữ liệu cùng REPEATABLE_READ; breakdown có dòng refund-only và suất không giao dịch nhưng có capacity, không mất chúng do inner join chỉ payment.
+- [x] Pagination/sort allowlist và ID tie-breaker; group DAY zero-fill; total tính toàn filter, không cộng một trang. Scope/movie filter áp đồng nhất cả payment/refund/showtime; không cộng occupancy của nhiều dòng.
+- [x] EXPLAIN ANALYZE với fixture nhiều rạp/suất/payment/refund, ghi kết quả trước/sau index; chạy BE regression/ArchUnit; commit `feat: add detailed revenue and voucher reports`.
+- **Kiểm tra:** `cmd /c mvnw.cmd clean verify` — 49 unit + 147 integration + 22 concurrency, 0 lỗi/skip. Snapshot concurrent refund, summary regression và fixture 20 rạp/20.000 payment-refund đạt; query plan tại `docs/BE/reporting-query-performance.md`. Default sort theo date/UUID key, batch 500 và page storage tối đa 100.
 
 ### LAK-200.9 — Màn Reports A12 và drill-down (P1)
 

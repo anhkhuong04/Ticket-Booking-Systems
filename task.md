@@ -110,7 +110,7 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [x] Dùng serializer JSON của stack thay nối chuỗi. Audit mutation cùng transaction; audit request/denial độc lập chỉ ở flow đã quy định, không biến mọi audit thành REQUIRES_NEW. Không ghi snapshot DTO/payload hoặc PII tự do.
 - [x] Chạy test audit + migration + ArchitectureTests; commit `feat: add scoped immutable audit records`.
 
-### LAK-200.2 — Quản trị voucher backend (P1)
+### LAK-200.2 — Quản trị voucher backend (P1, mới có schema phụ thuộc P0)
 
 - **Phụ thuộc:** 200.0, 200.1. **Files:** thêm `voucher/application/VoucherAdministration.java`, `VoucherWriteCommand.java`, `VoucherAdminView.java`, `VoucherSearchCriteria.java`; `voucher/api/VoucherAdministrationController.java`, `voucher/infrastructure/JdbcVoucherAdministration.java`; migration `V25__extend_voucher_administration.sql` thêm version và bảng `voucher_movies`/`voucher_cinemas` có FK/composite PK.
 - **Interface:** `search(criteria): PageResponse<VoucherAdminView>`, `find(id)`, `create(actorId,command)`, `update(actorId,id,command)`, `setStatus(actorId,id,version,status)`; DTO gồm điều kiện/quota/version, count do server trả.
@@ -127,12 +127,12 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 ### LAK-200.4 — Điều kiện phim/rạp và preview backend (P0)
 
-- **Phụ thuộc:** 200.2. **Files:** thêm `voucher/application/VoucherEligibilityContext.java`, `VoucherEvaluation.java`, `VoucherPreview.java`, `voucher/domain/VoucherDiscountPolicy.java`; sửa `VoucherRedemptionCommand.java`, `JdbcVoucherRedemption.java`, `booking/api/BookingController.java`, `booking/infrastructure/JdbcBookingCheckout.java`; thêm `booking/application/BookingVoucherPreview.java` và `booking/infrastructure/JdbcBookingVoucherPreview.java`.
+- **Phụ thuộc tối thiểu đã đạt:** V25 version/scope tables của 200.2; CRUD admin vẫn P1. **Files:** thêm `voucher/application/VoucherEligibilityContext.java`, `VoucherEvaluation.java`, `VoucherPreview.java`, `voucher/domain/VoucherDiscountPolicy.java`; sửa `VoucherRedemptionCommand.java`, `JdbcVoucherRedemption.java`, `booking/api/BookingController.java`, `booking/infrastructure/JdbcBookingCheckout.java`; thêm `booking/application/BookingVoucherPreview.java` và `booking/infrastructure/JdbcBookingVoucherPreview.java`.
 - **Interface:** `VoucherPreview.preview(userId,code,context): VoucherEvaluation`; context gồm showtimeId/movieId/cinemaId/subtotal từ server. `BookingVoucherPreview.preview(userId,holdId,code)` trả money DTO đã định nghĩa; redeem nhận cùng context, vẫn atomic trong checkout.
-- [ ] Viết `voucher/domain/VoucherDiscountPolicyTests.java`, `booking/infrastructure/BookingVoucherPreviewIT.java`; mở rộng `reservation/infrastructure/BookingCheckoutIT.java`: scope AND/OR, tập rỗng, thời hạn boundary, min/cap/overflow, tổng 0 theo rule đã duyệt.
-- [ ] Preview đọc hold đúng chủ và giá qua application port; thêm read port showtime/seat nếu hiện tại chỉ có method khóa/ghi. Không để voucher gọi booking/reservation ngược chiều hoặc tin movie/cinema/subtotal client.
-- [ ] Dùng chung evaluator trong preview và redeem; redeem vẫn khóa row/recheck quota/time/scope. Preview không thay quota/deadline; tranh quota sau preview phải trả lỗi nghiệp vụ rõ.
-- [ ] Thêm rule CUSTOMER và rate limit riêng cho preview trong `authorization/infrastructure/SecurityConfiguration.java`, `RedisApiRateLimitFilter.java`, `common/config/RateLimitProperties.java`; cập nhật config/docs, chạy BE checks; commit `feat: validate voucher scope and preview discounts`.
+- [x] Viết `voucher/domain/VoucherDiscountPolicyTests.java`, `booking/infrastructure/BookingVoucherPreviewIT.java`; mở rộng `reservation/infrastructure/BookingCheckoutIT.java`: scope AND/OR, tập rỗng, thời hạn boundary, min/cap/overflow, tổng 0 theo rule đã duyệt.
+- [x] Preview đọc hold đúng chủ và giá qua application port; thêm read port showtime/seat nếu hiện tại chỉ có method khóa/ghi. Không để voucher gọi booking/reservation ngược chiều hoặc tin movie/cinema/subtotal client.
+- [x] Dùng chung evaluator trong preview và redeem; redeem vẫn khóa row/recheck quota/time/scope. Preview không thay quota/deadline; tranh quota sau preview phải trả lỗi nghiệp vụ rõ.
+- [x] Thêm rule CUSTOMER và rate limit riêng cho preview trong `authorization/infrastructure/SecurityConfiguration.java`, `RedisApiRateLimitFilter.java`, `common/config/RateLimitProperties.java`; cập nhật config/docs, chạy BE checks; commit `feat: validate voucher scope and preview discounts`.
 
 ### LAK-200.5 — Preview voucher và retry an toàn phía khách (P1)
 

@@ -10,12 +10,16 @@ import com.lak.moviebooking.common.application.error.ApplicationException;
 import com.lak.moviebooking.voucher.application.AppliedVoucher;
 import com.lak.moviebooking.voucher.application.VoucherRedemption;
 import com.lak.moviebooking.voucher.application.VoucherRedemptionCommand;
+import com.lak.moviebooking.voucher.application.VoucherPreview;
+import com.lak.moviebooking.voucher.application.VoucherEligibilityContext;
+import com.lak.moviebooking.voucher.application.VoucherEvaluation;
+import com.lak.moviebooking.voucher.domain.VoucherDiscountPolicy;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class JdbcVoucherRedemption implements VoucherRedemption {
+class JdbcVoucherRedemption implements VoucherRedemption, VoucherPreview {
 
     private static final String ACTIVE = "ACTIVE";
     private final JdbcTemplate jdbcTemplate;
@@ -32,14 +36,24 @@ class JdbcVoucherRedemption implements VoucherRedemption {
         validate(command);
         Instant now = clock.instant();
         VoucherRow voucher = lockByCode(command.voucherCode());
-        requireApplicable(voucher, command, now);
-        long discount = discount(voucher, command.subtotal());
+        long discount = evaluate(voucher,command.userId(),command.context(),now);
         incrementUsage(voucher, now);
         jdbcTemplate.update("""
                 INSERT INTO voucher_redemptions (id,voucher_id,booking_id,user_id,discount_amount,redeemed_at)
                 VALUES (?,?,?,?,?,?)
                 """, UUID.randomUUID(), voucher.id(), command.bookingId(), command.userId(), discount, atUtc(now));
         return new AppliedVoucher(voucher.id(), voucher.code(), discount);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VoucherEvaluation preview(UUID userId, String code, VoucherEligibilityContext context) {
+        if (userId == null || code == null || code.isBlank() || code.length() > 64 || context == null) throw notApplicable();
+        VoucherRow voucher=jdbcTemplate.query("""
+                SELECT id,code,discount_type,discount_value,max_discount_amount,min_order_amount,usage_limit,usage_count,
+                       per_user_limit,starts_at,ends_at,status FROM vouchers WHERE code=?
+                """,this::mapVoucher,code.trim().toUpperCase(java.util.Locale.ROOT)).stream().findFirst().orElseThrow(this::notApplicable);
+        return new VoucherEvaluation(voucher.id(),voucher.code(),evaluate(voucher,userId,context,clock.instant()));
     }
 
     @Override
@@ -74,19 +88,32 @@ class JdbcVoucherRedemption implements VoucherRedemption {
                 .orElseThrow(() -> notApplicable());
     }
 
-    private void requireApplicable(VoucherRow voucher, VoucherRedemptionCommand command, Instant now) {
+    private long evaluate(VoucherRow voucher, UUID userId, VoucherEligibilityContext context, Instant now) {
         if (!ACTIVE.equals(voucher.status())
                 || (voucher.startsAt() != null && now.isBefore(voucher.startsAt()))
                 || (voucher.endsAt() != null && !now.isBefore(voucher.endsAt()))
-                || command.subtotal() < voucher.minOrderAmount()) {
+                || context.subtotal() < voucher.minOrderAmount()
+                || !matchesScope("voucher_movies","movie_id",voucher.id(),context.movieId())
+                || !matchesScope("voucher_cinemas","cinema_id",voucher.id(),context.cinemaId())) {
             throw notApplicable();
         }
         if (voucher.usageLimit() != null && voucher.usageCount() >= voucher.usageLimit()) {
             throw ApplicationException.businessRule("VOUCHER_USAGE_LIMIT_REACHED", "Voucher usage limit has been reached");
         }
-        if (voucher.perUserLimit() != null && redemptionsByUser(voucher.id(), command.userId()) >= voucher.perUserLimit()) {
+        if (voucher.perUserLimit() != null && redemptionsByUser(voucher.id(), userId) >= voucher.perUserLimit()) {
             throw ApplicationException.businessRule("VOUCHER_PER_USER_LIMIT_REACHED", "Voucher usage limit has been reached for this user");
         }
+        long discount=discount(voucher,context.subtotal());
+        if (discount <= 0) throw ApplicationException.businessRule("VOUCHER_DISCOUNT_INVALID","Voucher discount is invalid");
+        if (discount == context.subtotal()) throw ApplicationException.businessRule("VOUCHER_ZERO_TOTAL_UNSUPPORTED","This voucher cannot be used for this booking total");
+        return discount;
+    }
+
+    private boolean matchesScope(String table, String column, UUID voucherId, UUID entityId) {
+        // Table/column are fixed internal constants, never values from an HTTP request.
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("SELECT NOT EXISTS(SELECT 1 FROM " + table
+                + " WHERE voucher_id=?) OR EXISTS(SELECT 1 FROM " + table + " WHERE voucher_id=? AND " + column + "=?)",
+                Boolean.class,voucherId,voucherId,entityId));
     }
 
     private int redemptionsByUser(UUID voucherId, UUID userId) {
@@ -98,22 +125,16 @@ class JdbcVoucherRedemption implements VoucherRedemption {
 
     private long discount(VoucherRow voucher, long subtotal) {
         try {
-            long amount = "PERCENT".equals(voucher.discountType())
-                    ? Math.multiplyExact(subtotal, voucher.discountValue()) / 100
-                    : voucher.discountValue();
-            if (voucher.maxDiscountAmount() != null) {
-                amount = Math.min(amount, voucher.maxDiscountAmount());
-            }
-            return Math.min(amount, subtotal);
+            return VoucherDiscountPolicy.discount(voucher.discountType(),voucher.discountValue(),voucher.maxDiscountAmount(),subtotal);
         }
-        catch (ArithmeticException exception) {
+        catch (ArithmeticException | IllegalArgumentException exception) {
             throw ApplicationException.businessRule("VOUCHER_DISCOUNT_INVALID", "Voucher discount is invalid");
         }
     }
 
     private void incrementUsage(VoucherRow voucher, Instant now) {
         int updated = jdbcTemplate.update("""
-                UPDATE vouchers SET usage_count=usage_count+1,updated_at=?
+            UPDATE vouchers SET usage_count=usage_count+1,version=version+1,updated_at=?
                 WHERE id=? AND usage_count=?
                 """, atUtc(now), voucher.id(), voucher.usageCount());
         if (updated != 1) {
@@ -123,7 +144,7 @@ class JdbcVoucherRedemption implements VoucherRedemption {
 
     private void validate(VoucherRedemptionCommand command) {
         if (command == null || command.userId() == null || command.bookingId() == null
-                || command.voucherCode() == null || command.voucherCode().isBlank() || command.subtotal() <= 0) {
+                || command.voucherCode() == null || command.voucherCode().isBlank() || command.context() == null) {
             throw ApplicationException.businessRule("INVALID_VOUCHER_REDEMPTION", "Voucher redemption is invalid");
         }
     }

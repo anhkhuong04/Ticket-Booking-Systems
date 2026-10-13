@@ -20,6 +20,7 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.data.redis.RedisConnectionFailureException;
 
 class RedisApiRateLimitFilterTests {
 
@@ -60,4 +61,29 @@ class RedisApiRateLimitFilterTests {
 		verify(chain).doFilter(request, response);
 		verifyNoInteractions(redis, responseWriter);
 	}
+
+    @Test
+    void rejectsPreviewOverLimitAndFailsClosedWhenRedisIsUnavailable() throws Exception {
+        when(redis.execute(any(DefaultRedisScript.class), anyList(), anyString())).thenReturn(30L);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/bookings/voucher-preview");
+        request.setRemoteAddr("198.51.100.24");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = mock(FilterChain.class);
+        filter.doFilter(request,response,chain);
+        verify(responseWriter).write(request,response,429,"RATE_LIMITED","Too many requests. Please try again later");
+        verifyNoInteractions(chain);
+    }
+
+    @Test
+    void refusesUncertainRateLimitStateInsteadOfPassingThroughOrCrashing() throws Exception {
+        when(redis.execute(any(DefaultRedisScript.class),anyList(),anyString()))
+                .thenThrow(new RedisConnectionFailureException("Redis unavailable"));
+        MockHttpServletRequest request = new MockHttpServletRequest("POST","/api/bookings/checkout");
+        request.setRemoteAddr("198.51.100.24");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain=mock(FilterChain.class);
+        filter.doFilter(request,response,chain);
+        verify(responseWriter).write(request,response,503,"RATE_LIMIT_UNAVAILABLE","Please try again shortly");
+        verifyNoInteractions(chain);
+    }
 }

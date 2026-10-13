@@ -45,6 +45,7 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
     private final OutboxEventWriter outboxEventWriter;
     private final BookingProperties properties;
     private final Clock clock;
+    private final BookingVoucherContextResolver voucherContexts;
 
     JdbcBookingCheckout(
             JdbcTemplate jdbcTemplate,
@@ -53,7 +54,7 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
             VoucherRedemption voucherRedemption,
             OutboxEventWriter outboxEventWriter,
             BookingProperties properties,
-            Clock clock) {
+            Clock clock, BookingVoucherContextResolver voucherContexts) {
         this.jdbcTemplate = jdbcTemplate;
         this.seatHoldManagement = seatHoldManagement;
         this.seatInventory = seatInventory;
@@ -61,6 +62,7 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
         this.outboxEventWriter = outboxEventWriter;
         this.properties = properties;
         this.clock = clock;
+        this.voucherContexts = voucherContexts;
     }
 
     @Override
@@ -82,7 +84,7 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
                 hold.showtimeId(), hold.showtimeSeatIds(), hold.id(), now);
         long subtotal = total(seats);
         AppliedVoucher appliedVoucher = command.voucherCode() == null ? null : voucherRedemption.redeem(
-                new VoucherRedemptionCommand(userId, bookingId, command.voucherCode(), subtotal));
+                new VoucherRedemptionCommand(userId, bookingId, command.voucherCode(), voucherContexts.resolve(hold.showtimeId(),subtotal)));
         long discountAmount = appliedVoucher == null ? 0 : appliedVoucher.discountAmount();
         Instant paymentDeadline = hold.expiresAt();
         Instant hardDeadline = paymentDeadline.plus(properties.paymentGracePeriod());

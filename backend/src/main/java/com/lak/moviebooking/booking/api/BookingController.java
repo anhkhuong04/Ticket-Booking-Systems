@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.lak.moviebooking.booking.application.BookingCheckout;
 import com.lak.moviebooking.booking.application.BookingCheckoutCommand;
 import com.lak.moviebooking.booking.application.BookingView;
+import com.lak.moviebooking.booking.application.BookingVoucherPreview;
 import com.lak.moviebooking.common.security.AuthenticatedPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -28,10 +29,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookingController {
 
     private final BookingCheckout bookingCheckout;
+    private final BookingVoucherPreview voucherPreview;
 
-    public BookingController(BookingCheckout bookingCheckout) {
+    public BookingController(BookingCheckout bookingCheckout, BookingVoucherPreview voucherPreview) {
         this.bookingCheckout = bookingCheckout;
+        this.voucherPreview = voucherPreview;
     }
+
+    @PostMapping("/voucher-preview")
+    BookingVoucherPreview.Result preview(@AuthenticationPrincipal AuthenticatedPrincipal principal,
+                                         @Valid @RequestBody PreviewRequest request) {
+        return voucherPreview.preview(principal.userId(),request.holdId(),request.voucherCode());
+    }
+
+    record PreviewRequest(@NotNull UUID holdId, @NotBlank @Size(max=64) String voucherCode) { }
 
     @PostMapping("/checkout")
     ResponseEntity<BookingView> checkout(

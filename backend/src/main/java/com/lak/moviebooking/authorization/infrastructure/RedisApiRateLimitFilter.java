@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -45,9 +46,12 @@ class RedisApiRateLimitFilter extends OncePerRequestFilter {
 		Limit limit = limitFor(request);
 		if (limit != null) {
 			String actor = principalKey(request);
-			Long count = redis.execute(INCREMENT, List.of("rate-limit:" + limit.name + ":" + hash(actor)),
-					Long.toString(limit.window.toSeconds()));
-			if (count == null || count > limit.max) {
+            Long count;
+            try {
+                count=redis.execute(INCREMENT,List.of("rate-limit:"+limit.name+":"+hash(actor)),Long.toString(limit.window.toSeconds()));
+            } catch(DataAccessException unavailable) { writeUnavailable(request,response); return; }
+            if(count == null) { writeUnavailable(request,response); return; }
+			if (count > limit.max) {
 				response.setHeader("Retry-After", Long.toString(Math.max(1, limit.window.toSeconds())));
 				responseWriter.write(request, response, HttpStatus.TOO_MANY_REQUESTS.value(),
 						"RATE_LIMITED", "Too many requests. Please try again later");
@@ -58,10 +62,17 @@ class RedisApiRateLimitFilter extends OncePerRequestFilter {
 	}
 
 	private Limit limitFor(HttpServletRequest request) {
+        String path=request.getRequestURI();
+        if ("GET".equalsIgnoreCase(request.getMethod()) && ("/api/admin/reports/export".equals(path)
+                || "/api/admin/audit-logs/export".equals(path))) {
+            return new Limit("export",properties.exportLimit(),properties.exportWindow());
+        }
 		if (!"POST".equalsIgnoreCase(request.getMethod())) {
 			return null;
 		}
-		String path = request.getRequestURI();
+        if("/api/bookings/voucher-preview".equals(path)) {
+            return new Limit("voucher-preview",properties.voucherPreviewLimit(),properties.voucherPreviewWindow());
+        }
 		if ("/api/seat-holds".equals(path)) {
 			return new Limit("hold", properties.holdLimit(), properties.holdWindow());
 		}
@@ -76,6 +87,11 @@ class RedisApiRateLimitFilter extends OncePerRequestFilter {
 		}
 		return null;
 	}
+
+    private void writeUnavailable(HttpServletRequest request,HttpServletResponse response) throws IOException {
+        response.setHeader("Retry-After","1");
+        responseWriter.write(request,response,503,"RATE_LIMIT_UNAVAILABLE","Please try again shortly");
+    }
 
 	private String principalKey(HttpServletRequest request) {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();

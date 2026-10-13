@@ -96,10 +96,21 @@ class JdbcShowtimeSeatInventory implements ShowtimeSeatInventory {
     @Override
     public List<ShowtimeSeatForBooking> lockForCheckout(
             UUID showtimeId, List<UUID> showtimeSeatIds, UUID holdId, Instant now) {
+        return checkoutSeats(showtimeId,showtimeSeatIds,holdId,now,true);
+    }
+
+    @Override
+    public List<ShowtimeSeatForBooking> readForVoucherPreview(UUID showtimeId, List<UUID> showtimeSeatIds, UUID holdId, Instant now) {
+        return checkoutSeats(showtimeId,showtimeSeatIds,holdId,now,false);
+    }
+
+    private List<ShowtimeSeatForBooking> checkoutSeats(UUID showtimeId, List<UUID> showtimeSeatIds, UUID holdId, Instant now, boolean lock) {
         if (showtimeSeatIds.isEmpty()) {
             throw ApplicationException.businessRule("EMPTY_SEAT_HOLD", "Seat hold does not contain any seats");
         }
-        if (!lockOpenShowtime(showtimeId, now)) {
+        boolean open = lock ? lockOpenShowtime(showtimeId,now) : Boolean.TRUE.equals(jdbcTemplate.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM showtimes WHERE id=? AND status='SCHEDULED' AND sales_close_at>?)",Boolean.class,showtimeId,atUtc(now)));
+        if (!open) {
             throw ApplicationException.notFound("SHOWTIME_NOT_OPEN", "Showtime was not found or is no longer open");
         }
         List<UUID> sortedIds = showtimeSeatIds.stream().sorted(Comparator.naturalOrder()).toList();
@@ -113,8 +124,8 @@ class JdbcShowtimeSeatInventory implements ShowtimeSeatInventory {
                 JOIN seats seat ON seat.id = ss.seat_id
                 JOIN showtime_prices price ON price.showtime_id = ss.showtime_id AND price.seat_type = seat.seat_type
                 WHERE ss.showtime_id = ? AND ss.id IN (%s)
-                ORDER BY ss.id FOR UPDATE OF ss
-                """.formatted(placeholders(sortedIds.size())), (resultSet, rowNumber) -> new CheckoutSeatRow(
+                ORDER BY ss.id%s
+                """.formatted(placeholders(sortedIds.size()),lock ? " FOR UPDATE OF ss" : ""), (resultSet, rowNumber) -> new CheckoutSeatRow(
                 resultSet.getObject("id", UUID.class),
                 resultSet.getString("row_label") + resultSet.getInt("seat_number"),
                 resultSet.getString("seat_type"), resultSet.getString("status"),

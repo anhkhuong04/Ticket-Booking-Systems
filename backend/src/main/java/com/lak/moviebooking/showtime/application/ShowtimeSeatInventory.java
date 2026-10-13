@@ -16,6 +16,8 @@ public interface ShowtimeSeatInventory {
     List<ShowtimeSeatForBooking> lockForCheckout(
             UUID showtimeId, List<UUID> showtimeSeatIds, UUID holdId, Instant now);
 
+    List<ShowtimeSeatForBooking> readForVoucherPreview(UUID showtimeId, List<UUID> showtimeSeatIds, UUID holdId, Instant now);
+
     void markPaymentPending(List<UUID> showtimeSeatIds, UUID holdId, UUID bookingId, Instant now);
 
     List<UUID> markSoldForBooking(UUID bookingId, Instant now);

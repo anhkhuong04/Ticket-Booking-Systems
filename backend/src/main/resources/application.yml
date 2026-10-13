@@ -59,6 +59,10 @@ app:
     webhook-window: ${WEBHOOK_RATE_LIMIT_WINDOW:1m}
     scan-limit: ${SCAN_RATE_LIMIT:30}
     scan-window: ${SCAN_RATE_LIMIT_WINDOW:1m}
+    voucher-preview-limit: ${VOUCHER_PREVIEW_RATE_LIMIT:20}
+    voucher-preview-window: ${VOUCHER_PREVIEW_RATE_LIMIT_WINDOW:1m}
+    export-limit: ${EXPORT_RATE_LIMIT:5}
+    export-window: ${EXPORT_RATE_LIMIT_WINDOW:1m}
   outbox:
     enabled: ${OUTBOX_ENABLED:true}
     batch-size: ${OUTBOX_BATCH_SIZE:50}

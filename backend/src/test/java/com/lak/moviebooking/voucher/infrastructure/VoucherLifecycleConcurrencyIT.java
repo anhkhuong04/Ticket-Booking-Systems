@@ -13,6 +13,7 @@ import com.lak.moviebooking.booking.application.BookingCheckout;
 import com.lak.moviebooking.booking.application.BookingCheckoutCommand;
 import com.lak.moviebooking.booking.application.BookingPaymentAccess;
 import com.lak.moviebooking.booking.application.BookingView;
+import com.lak.moviebooking.common.application.error.ApplicationException;
 import com.lak.moviebooking.payment.application.PaymentManagement;
 import com.lak.moviebooking.reservation.application.SeatHoldCommand;
 import com.lak.moviebooking.reservation.application.SeatHoldManagement;
@@ -85,6 +86,28 @@ class VoucherLifecycleConcurrencyIT extends SeatHoldManagementIT {
         assertThat(jdbc.queryForObject("SELECT usage_count FROM vouchers WHERE code='LIFECYCLE'",Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT status FROM bookings WHERE id=?",String.class,booking.id())).isEqualTo("PENDING_PAYMENT");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE action='VOUCHER_QUOTA_RESTORED'",Long.class)).isZero();
+    }
+
+    @Test
+    void checkoutCompetingWithExpiryRestorationKeepsQuotaAndRedemptionsConsistent() throws Exception {
+        BookingView expired=booking(); expire(expired.id(),Instant.now().minusSeconds(30));
+        var f=fixture();
+        jdbc.update("INSERT INTO showtime_prices(id,showtime_id,seat_type,price,source,created_at,updated_at) VALUES(?,?,'STANDARD',90000,'SYSTEM_PROFILE',now(),now())",UUID.randomUUID(),f.showtimeId());
+        var hold=holds.create(f.firstUserId(),new SeatHoldCommand(f.showtimeId(),List.of(f.standardSeatId()),UUID.randomUUID().toString()));
+        var command=new BookingCheckoutCommand(hold.id(),UUID.randomUUID().toString(),"LIFECYCLE");
+        race(() -> payments.expireDuePayments(Instant.now()), () -> {
+            try { checkout.checkout(f.firstUserId(),command); }
+            catch(ApplicationException exception) {
+                if(!"VOUCHER_USAGE_LIMIT_REACHED".equals(exception.code())) throw exception;
+            }
+        });
+        BookingView created=checkout.checkout(f.firstUserId(),command);
+        assertThat(created.discountAmount()).isEqualTo(10_000);
+        assertThat(jdbc.queryForObject("SELECT status FROM bookings WHERE id=?",String.class,expired.id())).isEqualTo("EXPIRED");
+        assertThat(jdbc.queryForObject("SELECT usage_count FROM vouchers WHERE code='LIFECYCLE'",Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM voucher_redemptions WHERE restored_at IS NULL",Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM voucher_redemptions WHERE restored_at IS NOT NULL",Long.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE action='VOUCHER_QUOTA_RESTORED'",Long.class)).isEqualTo(1);
     }
 
     private BookingView booking() {

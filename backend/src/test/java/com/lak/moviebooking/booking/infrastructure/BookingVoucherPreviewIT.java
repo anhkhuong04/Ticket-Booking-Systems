@@ -98,6 +98,21 @@ class BookingVoucherPreviewIT extends SeatHoldManagementIT {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM voucher_redemptions",Long.class)).isZero();
     }
 
+    @Test
+    void acceptsMatchingMovieAndCinemaFromEachAllowedSetInPreviewAndCheckout() throws Exception {
+        Fixture f=pricedFixture(), other=pricedFixture(); UUID voucher=voucher(10_000); SeatHoldView hold=hold(f);
+        for(Fixture allowed:List.of(f,other)) {
+            UUID movie=jdbc.queryForObject("SELECT movie_id FROM showtimes WHERE id=?",UUID.class,allowed.showtimeId());
+            UUID cinema=jdbc.queryForObject("SELECT cinema_id FROM auditoriums a JOIN showtimes s ON s.auditorium_id=a.id WHERE s.id=?",UUID.class,allowed.showtimeId());
+            jdbc.update("INSERT INTO voucher_movies(voucher_id,movie_id) VALUES(?,?)",voucher,movie);
+            jdbc.update("INSERT INTO voucher_cinemas(voucher_id,cinema_id) VALUES(?,?)",voucher,cinema);
+        }
+        mvc.perform(post("/api/bookings/voucher-preview").header("Authorization","Bearer "+customer(f.firstUserId()))
+                .contentType("application/json").content(json.writeValueAsString(Map.of("holdId",hold.id(),"voucherCode","PREVIEW"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("discountAmount").value(10_000));
+        assertThat(checkout.checkout(f.firstUserId(),new BookingCheckoutCommand(hold.id(),"matching-scope","PREVIEW")).discountAmount()).isEqualTo(10_000);
+    }
+
     private String customer(UUID user) {
         jdbc.update("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,now() FROM roles WHERE code='CUSTOMER' ON CONFLICT DO NOTHING",user);
         return tokens.issue(user,Set.of("CUSTOMER"),Instant.now());

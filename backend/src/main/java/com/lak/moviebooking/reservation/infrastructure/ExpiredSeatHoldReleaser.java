@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import com.lak.moviebooking.common.outbox.application.NewOutboxEvent;
 import com.lak.moviebooking.common.outbox.application.OutboxEventWriter;
+import com.lak.moviebooking.reservation.application.SeatAvailabilityEvent;
 import com.lak.moviebooking.showtime.application.ShowtimeSeatInventory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;

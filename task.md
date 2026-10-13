@@ -134,12 +134,13 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [x] Dùng chung evaluator trong preview và redeem; redeem vẫn khóa row/recheck quota/time/scope. Preview không thay quota/deadline; tranh quota sau preview phải trả lỗi nghiệp vụ rõ.
 - [x] Thêm rule CUSTOMER và rate limit riêng cho preview trong `authorization/infrastructure/SecurityConfiguration.java`, `RedisApiRateLimitFilter.java`, `common/config/RateLimitProperties.java`; cập nhật config/docs, chạy BE checks; commit `feat: validate voucher scope and preview discounts`.
 
-### LAK-200.5 — Preview voucher và retry an toàn phía khách (P1)
+### LAK-200.5 — Preview voucher và retry an toàn phía khách (P1, hoàn tất)
 
 - **Phụ thuộc:** 200.4. **Files:** thêm `frontend/src/features/booking/voucherApi.ts`, `VoucherEntry.tsx` và test; sửa `reservation/SeatSelectionPage.tsx`, test hiện hữu, `booking/CheckoutPage.tsx` khi cần trình bày snapshot, `shared/i18n/apiError.ts` và `i18n.ts`.
-- [ ] Viết test mã đúng/sai, preview stale khi đổi mã/ghế, quota mất sau preview, hold hết hạn, network timeout và retry cùng key/payload.
-- [ ] Giữ input trước khi tạo booking như source; đồng bộ C09/wireframe ở 200.0. Áp dụng/xóa mã chỉ thay preview; show totals từ server, note preview chưa giữ lượt. Booking tạo rồi chỉ đọc snapshot, không có API đổi voucher ngầm.
-- [ ] Chặn đổi payload khi checkout chưa chắc chắn; chỉ cấp key mới sau lỗi xác định theo contract. Preview không reset countdown hoặc tạo booking; hỗ trợ mobile/keyboard/aria-live lỗi, chạy FE checks; commit `feat: preview vouchers before checkout`.
+- [x] Viết test mã đúng/sai, preview stale khi đổi mã/ghế, quota mất sau preview, hold hết hạn, network timeout và retry cùng key/payload.
+- [x] Giữ input trước khi tạo booking như source; đồng bộ C09/wireframe ở 200.0. Áp dụng/xóa mã chỉ thay preview; show totals từ server, note preview chưa giữ lượt. Booking tạo rồi chỉ đọc snapshot, không có API đổi voucher ngầm.
+- [x] Chặn đổi payload khi checkout chưa chắc chắn; chỉ cấp key mới sau lỗi xác định theo contract. Preview không reset countdown hoặc tạo booking; hỗ trợ mobile/keyboard/aria-live lỗi, chạy FE checks; commit `feat: preview vouchers before checkout`.
+- **Kiểm tra:** frontend lint/typecheck/64 test/build đạt; có regression cho quota mất sau preview, hold expiry và replay checkout sau GET hold 410.
 
 ### LAK-200.6 — Khép kín quota theo lifecycle đã duyệt (P0)
 

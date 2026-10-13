@@ -6,6 +6,8 @@ import { SeatSelectionPage } from './SeatSelectionPage'
 import { createSeatHold, getSeatHold, releaseSeatHold } from './reservationApi'
 import { getShowtimeSeatMap } from '../showtime/showtimeApi'
 import { checkout } from '../booking/bookingApi'
+import { previewVoucher } from '../booking/voucherApi'
+import i18n from '../../i18n'
 
 vi.mock('./reservationApi', () => ({
   createSeatHold: vi.fn(),
@@ -14,6 +16,7 @@ vi.mock('./reservationApi', () => ({
 }))
 vi.mock('../showtime/showtimeApi', () => ({ getShowtimeSeatMap: vi.fn() }))
 vi.mock('../booking/bookingApi', () => ({ checkout: vi.fn() }))
+vi.mock('../booking/voucherApi', () => ({ previewVoucher: vi.fn() }))
 
 const mockedSeatMap = vi.mocked(getShowtimeSeatMap)
 const mockedCreateHold = vi.mocked(createSeatHold)
@@ -47,11 +50,13 @@ function axiosFailure(status: number, message = 'Request failed') {
 }
 
 describe('SeatSelectionPage', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await i18n.changeLanguage('vi')
     cleanup()
     sessionStorage.clear()
     mockedCreateHold.mockReset()
     mockedCheckout.mockReset()
+    vi.mocked(previewVoucher).mockResolvedValue({ voucherCode: 'SAVE50', subtotal: 90000, discountAmount: 20000, serviceFee: 0, totalAmount: 70000, serverNow: new Date().toISOString() })
     mockedGetHold.mockReset()
     vi.mocked(releaseSeatHold).mockReset()
     mockedSeatMap.mockResolvedValue({
@@ -126,6 +131,8 @@ describe('SeatSelectionPage', () => {
     await user.click(await screen.findByRole('button', { name: /A1/i }))
     await user.click(screen.getAllByRole('button', { name: 'Giữ ghế' })[0])
     await user.type(await screen.findByRole('textbox'), 'save50')
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    await screen.findByText('Tổng preview')
     await user.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }))
     expect(mockedCheckout).toHaveBeenCalledWith('hold-1', expect.any(String), 'SAVE50')
   })
@@ -185,5 +192,56 @@ describe('SeatSelectionPage', () => {
     </Routes></MemoryRouter>)
     await user.click(await screen.findByRole('button', { name: /Tiếp tục xác nhận/i }))
     expect(mockedCheckout.mock.calls[1][1]).toBe(firstKey)
+  })
+
+  it('unlocks the voucher only after a definite quota rejection and uses a new checkout key', async () => {
+    const user = userEvent.setup()
+    sessionStorage.setItem('lak:seat-hold:showtime-1', 'hold-1')
+    mockedGetHold.mockResolvedValue(activeHold())
+    mockedCheckout.mockRejectedValueOnce({ isAxiosError: true, response: { status: 422, data: { code: 'VOUCHER_USAGE_LIMIT_REACHED', message: 'private SQL' } } })
+    mockedCheckout.mockRejectedValueOnce(new Error('offline'))
+    render(<MemoryRouter initialEntries={['/showtimes/showtime-1/seats']}><Routes><Route path="/showtimes/:showtimeId/seats" element={<SeatSelectionPage />} /></Routes></MemoryRouter>)
+    const input = await screen.findByRole('textbox')
+    await user.type(input, 'save50')
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    await screen.findByText('Tổng preview')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/hết lượt/)
+    expect(screen.queryByText('private SQL')).not.toBeInTheDocument()
+    expect(input).toBeEnabled()
+    await user.click(screen.getByRole('button', { name: 'Xóa' }))
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }))
+    expect(mockedCheckout.mock.calls[1][1]).not.toBe(mockedCheckout.mock.calls[0][1])
+    expect(mockedCheckout.mock.calls[1][2]).toBeUndefined()
+    expect(input).toBeDisabled()
+  })
+
+  it('replays the persisted checkout after the hold endpoint reports expiry', async () => {
+    const user = userEvent.setup()
+    sessionStorage.setItem('lak:seat-hold:showtime-1', 'hold-1')
+    sessionStorage.setItem('lak:booking-checkout:hold-1', 'stable-key')
+    sessionStorage.setItem('lak:booking-checkout-voucher:hold-1', 'SAVE50')
+    mockedGetHold.mockRejectedValue(axiosFailure(410))
+    mockedCheckout.mockRejectedValue(new Error('offline'))
+    render(<MemoryRouter initialEntries={['/showtimes/showtime-1/seats']}><Routes><Route path="/showtimes/:showtimeId/seats" element={<SeatSelectionPage />} /></Routes></MemoryRouter>)
+    const input = await screen.findByRole('textbox')
+    expect(input).toBeDisabled()
+    expect(input).toHaveValue('SAVE50')
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục xác nhận' }))
+    expect(mockedCheckout).toHaveBeenCalledWith('hold-1', 'stable-key', 'SAVE50')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Hủy giữ ghế' })[0]).toBeDisabled()
+  })
+
+  it('shows the expiry dialog when voucher preview finds an expired hold', async () => {
+    const user = userEvent.setup()
+    sessionStorage.setItem('lak:seat-hold:showtime-1', 'hold-1')
+    mockedGetHold.mockResolvedValue(activeHold())
+    vi.mocked(previewVoucher).mockRejectedValue({ isAxiosError: true, response: { status: 410 } })
+    render(<MemoryRouter initialEntries={['/showtimes/showtime-1/seats']}><Routes><Route path="/showtimes/:showtimeId/seats" element={<SeatSelectionPage />} /></Routes></MemoryRouter>)
+    await user.type(await screen.findByRole('textbox'), 'save50')
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/Thời gian/)
+    expect(mockedCheckout).not.toHaveBeenCalled()
   })
 })

@@ -11,14 +11,19 @@ const codeKeys: Record<string, string> = {
   BOOKING_FORBIDDEN: 'apiBookingForbidden',
   SEAT_HOLD_NOT_ACTIVE: 'apiSeatHoldInactive',
   PAYMENT_REVIEW: 'apiPaymentReview',
+  VOUCHER_NOT_APPLICABLE: 'voucherInvalid',
+  VOUCHER_DISCOUNT_INVALID: 'voucherInvalid',
+  VOUCHER_ZERO_TOTAL_UNSUPPORTED: 'voucherInvalid',
+  VOUCHER_USAGE_LIMIT_REACHED: 'voucherQuotaLost',
+  VOUCHER_PER_USER_LIMIT_REACHED: 'voucherQuotaLost',
 }
 
 type ApiErrorBody = { code?: string; message?: string }
 
-export function localizeApiError(error: unknown, fallbackKey = 'apiGenericError'): string {
+export function localizeApiError(error: unknown, fallbackKey = 'apiGenericError', allowServerMessage = true): string {
   if (!isAxiosError<ApiErrorBody>(error)) return i18n.t('apiConnectionError')
   const code = error.response?.data?.code
   if (code && codeKeys[code]) return i18n.t(codeKeys[code])
-  if (i18n.language === 'vi' && error.response?.data?.message) return error.response.data.message
+  if (allowServerMessage && i18n.language === 'vi' && error.response?.data?.message) return error.response.data.message
   return i18n.t(fallbackKey)
 }

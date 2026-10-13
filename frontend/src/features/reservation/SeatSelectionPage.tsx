@@ -5,6 +5,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { createSeatHold, getSeatHold, releaseSeatHold, type SeatHold } from './reservationApi'
 import { getShowtimeSeatMap, type ShowtimeSeat, type ShowtimeSeatMap } from '../showtime/showtimeApi'
 import { checkout } from '../booking/bookingApi'
+import { VoucherEntry } from '../booking/VoucherEntry'
+import type { VoucherPreview } from '../booking/voucherApi'
+import { useTranslation } from 'react-i18next'
+import { localizeApiError } from '../../shared/i18n/apiError'
 
 type LoadState = { kind: 'loading' } | { kind: 'loaded'; data: ShowtimeSeatMap } | { kind: 'error' }
 type Notice = { kind: 'conflict' | 'network'; message: string } | null
@@ -44,6 +48,8 @@ function messageFor(error: unknown): string {
 export function SeatSelectionPage() {
   const { showtimeId = '' } = useParams()
   const navigate = useNavigate()
+  const { t } = useTranslation()
+  const [preview, setPreview] = useState<VoucherPreview | null>(null)
   const [seatMap, setSeatMap] = useState<LoadState>({ kind: 'loading' })
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [hold, setHold] = useState<SeatHold | null>(null)
@@ -72,6 +78,7 @@ export function SeatSelectionPage() {
     setHold(null)
     setSelectedIds([])
     setHoldRequestKey(null)
+    setPreview(null)
     setVoucherCode('')
     setVoucherError(null)
     setCheckoutUncertain(false)
@@ -83,7 +90,7 @@ export function SeatSelectionPage() {
     if (!savedHoldId) return
     void getSeatHold(savedHoldId).then(
       (saved) => {
-        if (saved.status === 'ACTIVE') {
+        if (saved.status === 'ACTIVE' || sessionStorage.getItem(checkoutStorageKey(saved.id))) {
           setServerOffset(Date.parse(saved.serverNow) - Date.now())
           setHold(saved); setSelectedIds(saved.showtimeSeatIds)
           setVoucherCode(sessionStorage.getItem(checkoutVoucherStorageKey(saved.id)) ?? '')
@@ -91,9 +98,17 @@ export function SeatSelectionPage() {
         } else { clearHold() }
       },
       (error) => {
-        if (isAxiosError(error) && error.response?.status === 410) setExpired(true)
-        else setNotice({ kind: 'network', message: messageFor(error) })
-        clearHold()
+        if (sessionStorage.getItem(checkoutStorageKey(savedHoldId))) {
+          // The hold endpoint cannot prove whether a lost checkout response created a booking.
+          const now = new Date().toISOString()
+          setHold({ id: savedHoldId, showtimeId, status: 'EXPIRED', serverNow: now, expiresAt: now, hardExpiresAt: now, showtimeSeatIds: [] })
+          setVoucherCode(sessionStorage.getItem(checkoutVoucherStorageKey(savedHoldId)) ?? '')
+          setCheckoutUncertain(true)
+        } else {
+          if (isAxiosError(error) && error.response?.status === 410) setExpired(true)
+          else setNotice({ kind: 'network', message: messageFor(error) })
+          clearHold()
+        }
       },
     )
   }, [clearHold, showtimeId])
@@ -101,7 +116,7 @@ export function SeatSelectionPage() {
     if (!hold) return
     const timer = window.setInterval(() => {
       setTick((value) => value + 1)
-      if (remainingSeconds(hold, serverOffset) === 0) {
+      if (remainingSeconds(hold, serverOffset) === 0 && !sessionStorage.getItem(checkoutStorageKey(hold.id))) {
         setExpired(true)
         clearHold()
         void load()
@@ -179,7 +194,8 @@ export function SeatSelectionPage() {
       setHold(created)
       setSelectedIds(created.showtimeSeatIds)
       setHoldRequestKey(null)
-      setVoucherCode('')
+      setPreview(null)
+    setVoucherCode('')
       setVoucherError(null)
       setCheckoutUncertain(false)
       await load()
@@ -196,7 +212,7 @@ export function SeatSelectionPage() {
   }
 
   const cancelHold = async () => {
-    if (!hold || pending) return
+    if (!hold || pending || checkoutUncertain) return
     setPending(true)
     try {
       await releaseSeatHold(hold.id)
@@ -211,10 +227,13 @@ export function SeatSelectionPage() {
   const confirmCheckout = async () => {
     if (!hold || pending) return
     const normalizedVoucher = voucherCode.trim().toUpperCase()
+    if (!checkoutUncertain && normalizedVoucher && preview?.voucherCode !== normalizedVoucher) {
+      setVoucherError(t('voucherApplyFirst')); return
+    }
     const storedKey = sessionStorage.getItem(checkoutStorageKey(hold.id))
     const storedVoucher = sessionStorage.getItem(checkoutVoucherStorageKey(hold.id))
     if (storedKey && storedVoucher !== normalizedVoucher) {
-      setVoucherError('Yêu cầu trước đang chờ xác nhận. Vui lòng thử lại với cùng mã giảm giá.')
+      setVoucherError(t('voucherUncertain'))
       return
     }
     setPending(true); setNotice(null)
@@ -232,10 +251,11 @@ export function SeatSelectionPage() {
         sessionStorage.removeItem(checkoutStorageKey(hold.id)); sessionStorage.removeItem(checkoutVoucherStorageKey(hold.id)); setExpired(true); clearHold(); await load()
       } else if (isAxiosError(error) && error.response?.status === 422) {
         sessionStorage.removeItem(checkoutStorageKey(hold.id)); sessionStorage.removeItem(checkoutVoucherStorageKey(hold.id))
-        setVoucherError(error.response.data?.message ?? 'Mã giảm giá không hợp lệ hoặc không còn áp dụng được.')
+        setCheckoutUncertain(false); setPreview(null)
+        setVoucherError(localizeApiError(error, 'voucherInvalid', false))
       } else {
         setCheckoutUncertain(true)
-        setNotice({ kind: 'network', message: messageFor(error) })
+        setNotice({ kind: 'network', message: t('voucherRetryError') })
       }
     } finally { setPending(false) }
   }
@@ -245,13 +265,13 @@ export function SeatSelectionPage() {
 
   const data = seatMap.data
   const rows = Object.values(data.seats.reduce<Record<string, ShowtimeSeat[]>>((result, seat) => ({ ...result, [seat.rowLabel]: [...(result[seat.rowLabel] ?? []), seat] }), {}))
-  return <main className="min-h-screen bg-background pb-32 pt-6 sm:py-10"><div className="mx-auto max-w-6xl px-4 sm:px-6">{hold && <section className="mb-4 rounded-xl border border-border bg-surface p-4 sm:flex sm:items-end sm:gap-3"><div className="min-w-0 flex-1"><label htmlFor="voucher-code" className="text-sm font-semibold text-text-primary">Mã giảm giá</label><div className="mt-2 flex gap-2"><input id="voucher-code" value={voucherCode} disabled={pending || checkoutUncertain} maxLength={64} onChange={(event) => { setVoucherCode(event.target.value); setVoucherError(null) }} aria-describedby={voucherError ? 'voucher-error' : 'voucher-help'} className="min-h-11 min-w-0 flex-1 rounded-lg border border-border px-3 uppercase outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft disabled:bg-slate-100" placeholder="Nhập mã" /><button type="button" onClick={() => { setVoucherCode(''); setVoucherError(null) }} disabled={!voucherCode || pending || checkoutUncertain} className="min-h-11 rounded-lg border border-border px-3 text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-50">Xóa</button></div>{voucherError ? <p id="voucher-error" role="alert" className="mt-2 text-sm text-red-700">{voucherError}</p> : <p id="voucher-help" className="mt-2 text-xs text-text-secondary">Mã được backend kiểm tra khi xác nhận đơn.</p>}{checkoutUncertain && <p role="status" className="mt-2 text-xs text-amber-800">Yêu cầu đang chờ xác nhận. Hãy thử lại với cùng mã giảm giá.</p>}</div></section>}
+  return <main className="min-h-screen bg-background pb-32 pt-6 sm:py-10"><div className="mx-auto max-w-6xl px-4 sm:px-6">{hold && <><VoucherEntry key={hold.id} holdId={hold.id} value={voucherCode} disabled={pending || checkoutUncertain} error={voucherError} onChange={value => { setVoucherCode(value); setVoucherError(null); setPreview(null) }} onPreview={setPreview} onExpired={() => { setExpired(true); clearHold(); void load() }} />{checkoutUncertain && <p role="status" className="mb-4 text-sm text-text-secondary">{t('voucherUncertain')}</p>}</>}
     <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-5"><div><Link to={`/movies/${data.movieId}/showtimes`} className="text-sm font-semibold text-primary hover:underline">← Chọn suất chiếu</Link><h1 className="mt-2 text-2xl font-bold text-text-primary">{data.movieTitle}</h1><p className="mt-1 text-sm text-text-secondary">{data.cinemaName} · {data.auditoriumName} · {dateFormatter.format(new Date(data.startAt))}</p></div>{hold && seconds !== null && <p className={`rounded-lg px-3 py-2 text-sm font-bold ${seconds <= 60 ? 'bg-amber-100 text-amber-900' : 'bg-primary-soft text-primary'}`}>Giữ ghế {countdown(seconds)}</p>}</header>
     {realtimeDisconnected && <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Kết nối realtime bị gián đoạn. Trạng thái ghế vẫn được đồng bộ lại bằng API.</p>}
     {notice && <p role="alert" className={`mt-4 rounded-lg p-3 text-sm ${notice.kind === 'conflict' ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-red-200 bg-red-50 text-red-800'}`}>{notice.message}</p>}
     <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(17rem,3fr)]"><section aria-label="Sơ đồ ghế" className="rounded-xl border border-border bg-surface p-4 sm:p-7"><p className="mx-auto mb-8 max-w-md rounded-b-full bg-slate-800 py-2 text-center text-xs font-bold tracking-[0.2em] text-white">MÀN HÌNH</p><p className="mb-3 text-xs text-text-secondary lg:hidden">Vuốt ngang để xem toàn bộ sơ đồ ghế.</p><div className="space-y-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Sơ đồ ghế có thể cuộn ngang">{rows.map((row) => <div key={row[0].rowLabel} className="flex min-w-max items-center gap-2"><span className="w-6 text-sm font-bold text-text-secondary">{row[0].rowLabel}</span>{row.map((seat) => <SeatButton key={seat.id} seat={seat} selected={selectedIds.includes(seat.id)} disabled={Boolean(hold)} onClick={() => toggleSeat(seat)} />)}</div>)}</div><div className="mt-8 flex flex-wrap gap-3 text-xs text-text-secondary"><span className="inline-flex items-center gap-1"><Square aria-hidden="true" className="h-4 w-4" />Trống</span><span className="inline-flex items-center gap-1"><Check aria-hidden="true" className="h-4 w-4" />Đang chọn</span><span className="inline-flex items-center gap-1"><Clock3 aria-hidden="true" className="h-4 w-4" />Đang giữ</span><span className="inline-flex items-center gap-1"><SquareCheck aria-hidden="true" className="h-4 w-4" />Đã bán</span><span className="inline-flex items-center gap-1"><Ban aria-hidden="true" className="h-4 w-4" />Bị khóa</span><span className="inline-flex items-center gap-1"><Columns2 aria-hidden="true" className="h-4 w-4" />Ghế đôi</span></div></section>
-      <aside className="hidden rounded-xl border border-border bg-surface p-5 lg:sticky lg:top-6 lg:block lg:h-fit"><h2 className="text-lg font-bold">Tóm tắt đặt vé</h2><p className="mt-1 text-sm text-text-secondary">{data.cinemaName} · {data.auditoriumName}</p><ul className="mt-5 space-y-3">{selectedSeats.length ? selectedSeats.map((seat) => <li key={seat.id} className="flex justify-between gap-3 text-sm"><span>{seat.rowLabel}{seat.seatNumber} · {seat.seatType === 'COUPLE' ? 'Ghế đôi' : seat.seatType}</span><span>{formatter.format(seat.price)}</span></li>) : <li className="text-sm text-text-secondary">Chọn ghế để xem tạm tính.</li>}</ul><div className="mt-5 flex justify-between border-t border-border pt-4 font-bold"><span>Tổng</span><span>{formatter.format(total)}</span></div>{hold ? <><p className="mt-5 text-sm text-emerald-700">Ghế đã được backend xác nhận giữ.</p><button onClick={() => void confirmCheckout()} disabled={pending} className="mt-4 min-h-11 w-full rounded-lg bg-primary px-4 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Đang xác nhận…' : 'Tiếp tục xác nhận'}</button><button onClick={() => void cancelHold()} disabled={pending} className="mt-3 min-h-11 w-full rounded-lg border border-primary px-4 font-semibold text-primary disabled:opacity-50">Hủy giữ ghế</button></> : <button onClick={() => void holdSeats()} disabled={!selectedIds.length || pending} className="mt-5 min-h-11 w-full rounded-lg bg-primary px-4 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Đang giữ ghế…' : 'Giữ ghế'}</button>}</aside></div>
-  </div><div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"><div className="mx-auto max-w-6xl"><details className="mb-2"><summary className="min-h-11 cursor-pointer text-sm font-semibold text-primary">Chi tiết ghế và giá</summary><ul className="max-h-36 space-y-2 overflow-y-auto text-sm">{selectedSeats.map((seat) => <li key={seat.id} className="flex justify-between"><span>{seat.rowLabel}{seat.seatNumber} · {seat.seatType}</span><span>{formatter.format(seat.price)}</span></li>)}</ul>{hold && <button onClick={() => void cancelHold()} disabled={pending} className="mt-2 min-h-11 text-sm font-semibold text-primary underline">Hủy giữ ghế</button>}</details><div className="flex items-center justify-between gap-3"><span className="text-sm font-bold">{selectedSeats.map((seat) => `${seat.rowLabel}${seat.seatNumber}`).join(', ') || 'Chưa chọn ghế'} · {formatter.format(total)}</span><button onClick={() => void (hold ? confirmCheckout() : holdSeats())} disabled={pending || (!hold && !selectedIds.length)} className="min-h-11 shrink-0 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? 'Đang xử lý…' : hold ? 'Tiếp tục' : 'Giữ ghế'}</button></div></div></div>{expired && <div role="dialog" aria-modal="true" aria-labelledby="expired-title" aria-describedby="expired-description" className="fixed inset-0 z-30 grid place-items-center bg-slate-950/40 p-5"><section className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl"><h2 id="expired-title" className="text-xl font-bold">Thời gian giữ ghế đã hết</h2><p id="expired-description" className="mt-2 text-sm text-text-secondary">Ghế của bạn đã được giải phóng. Vui lòng chọn lại ghế.</p><button ref={expiredButtonRef} onClick={() => { setExpired(false); void load() }} className="mt-6 min-h-11 rounded-lg bg-primary px-4 font-semibold text-white">Chọn lại</button></section></div>}</main>
+      <aside className="hidden rounded-xl border border-border bg-surface p-5 lg:sticky lg:top-6 lg:block lg:h-fit"><h2 className="text-lg font-bold">Tóm tắt đặt vé</h2><p className="mt-1 text-sm text-text-secondary">{data.cinemaName} · {data.auditoriumName}</p><ul className="mt-5 space-y-3">{selectedSeats.length ? selectedSeats.map((seat) => <li key={seat.id} className="flex justify-between gap-3 text-sm"><span>{seat.rowLabel}{seat.seatNumber} · {seat.seatType === 'COUPLE' ? 'Ghế đôi' : seat.seatType}</span><span>{formatter.format(seat.price)}</span></li>) : <li className="text-sm text-text-secondary">Chọn ghế để xem tạm tính.</li>}</ul><div className="mt-5 flex justify-between border-t border-border pt-4 font-bold"><span>Tổng</span><span>{formatter.format(preview?.totalAmount ?? total)}</span></div>{hold ? <><p className="mt-5 text-sm text-emerald-700">{checkoutUncertain ? t('voucherUncertain') : 'Ghế đã được backend xác nhận giữ.'}</p><button onClick={() => void confirmCheckout()} disabled={pending} className="mt-4 min-h-11 w-full rounded-lg bg-primary px-4 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Đang xác nhận…' : 'Tiếp tục xác nhận'}</button><button onClick={() => void cancelHold()} disabled={pending || checkoutUncertain} className="mt-3 min-h-11 w-full rounded-lg border border-primary px-4 font-semibold text-primary disabled:opacity-50">Hủy giữ ghế</button></> : <button onClick={() => void holdSeats()} disabled={!selectedIds.length || pending} className="mt-5 min-h-11 w-full rounded-lg bg-primary px-4 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{pending ? 'Đang giữ ghế…' : 'Giữ ghế'}</button>}</aside></div>
+  </div><div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-lg lg:hidden"><div className="mx-auto max-w-6xl"><details className="mb-2"><summary className="min-h-11 cursor-pointer text-sm font-semibold text-primary">Chi tiết ghế và giá</summary><ul className="max-h-36 space-y-2 overflow-y-auto text-sm">{selectedSeats.map((seat) => <li key={seat.id} className="flex justify-between"><span>{seat.rowLabel}{seat.seatNumber} · {seat.seatType}</span><span>{formatter.format(seat.price)}</span></li>)}</ul>{hold && <button onClick={() => void cancelHold()} disabled={pending || checkoutUncertain} className="mt-2 min-h-11 text-sm font-semibold text-primary underline">Hủy giữ ghế</button>}</details><div className="flex items-center justify-between gap-3"><span className="text-sm font-bold">{selectedSeats.map((seat) => `${seat.rowLabel}${seat.seatNumber}`).join(', ') || 'Chưa chọn ghế'} · {formatter.format(preview?.totalAmount ?? total)}</span><button onClick={() => void (hold ? confirmCheckout() : holdSeats())} disabled={pending || (!hold && !selectedIds.length)} className="min-h-11 shrink-0 rounded-lg bg-primary px-4 text-sm font-semibold text-white disabled:opacity-50">{pending ? 'Đang xử lý…' : hold ? 'Tiếp tục' : 'Giữ ghế'}</button></div></div></div>{expired && <div role="dialog" aria-modal="true" aria-labelledby="expired-title" aria-describedby="expired-description" className="fixed inset-0 z-30 grid place-items-center bg-slate-950/40 p-5"><section className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl"><h2 id="expired-title" className="text-xl font-bold">Thời gian giữ ghế đã hết</h2><p id="expired-description" className="mt-2 text-sm text-text-secondary">Ghế của bạn đã được giải phóng. Vui lòng chọn lại ghế.</p><button ref={expiredButtonRef} onClick={() => { setExpired(false); void load() }} className="mt-6 min-h-11 rounded-lg bg-primary px-4 font-semibold text-white">Chọn lại</button></section></div>}</main>
 }
 
 function SeatButton({ seat, selected, disabled, onClick }: { seat: ShowtimeSeat; selected: boolean; disabled: boolean; onClick: () => void }) {

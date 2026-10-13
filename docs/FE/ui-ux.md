@@ -819,6 +819,8 @@ Không giả định seat state.
 
 Voucher nhập/preview ở C05 khi đang giữ ghế, trước POST checkout, theo source hiện tại. C06 và C09 chỉ đọc voucher/tổng tiền snapshot booking; không đổi mã trên booking đã tạo. Preview không giữ quota; nếu checkout mất quota, hiển thị lỗi tại input và giữ countdown. Khi checkout chưa chắc chắn, retry cùng key/payload, không cho đổi mã. Thiết kế backend/quota tại `docs/BE/design-systems.md` §9.7.
 
+Đổi mã hoặc hold làm preview cũ mất hiệu lực; mã không trống phải được áp dụng trước khi xác nhận. Preview không dùng serverNow để đặt lại countdown. Nếu mất phản hồi checkout, hết countdown hoặc GET hold báo hết hạn không chứng minh checkout thất bại: vẫn cho retry key/payload đã lưu và khóa hủy hold/đổi mã đến khi POST checkout trả kết quả xác định.
+
 ## Objective
 
 Người dùng xác minh booking và khởi tạo thanh toán an toàn.

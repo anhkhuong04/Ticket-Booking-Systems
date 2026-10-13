@@ -20,6 +20,7 @@ import com.lak.moviebooking.common.outbox.application.OutboxEvent;
 import com.lak.moviebooking.payment.application.PaymentCreateCommand;
 import com.lak.moviebooking.payment.application.PaymentManagement;
 import com.lak.moviebooking.payment.application.PaymentView;
+import com.lak.moviebooking.operations.application.AdminOperations;
 import com.lak.moviebooking.refund.application.RefundManagement;
 import com.lak.moviebooking.refund.application.CustomerRefundCommand;
 import com.lak.moviebooking.refund.application.RefundProvider;
@@ -52,6 +53,7 @@ class RefundWorkflowIT extends SeatHoldManagementIT {
     @Autowired private ShowtimeCancellationOutboxHandler showtimeCancellationHandler;
     @Autowired private ShowtimeManagement showtimeManagement;
     @Autowired private JdbcTemplate jdbcTemplate;
+    @Autowired private AdminOperations admin;
 
     @BeforeEach
     void resetProviders() {
@@ -105,6 +107,24 @@ class RefundWorkflowIT extends SeatHoldManagementIT {
 
         assertThat(refunds.processRequestedRefunds(Instant.now())).isEqualTo(1);
         assertThat(jdbcTemplate.queryForObject("SELECT status FROM refunds WHERE payment_id=?", String.class, late.payment().id())).isEqualTo("REFUND_FAILED");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tickets WHERE booking_id=?", Integer.class, late.booking().id())).isZero();
+    }
+
+    @Test
+    void manualRetryPersistsTheRefundTransitionAndItsLegacyAuditMetadata() {
+        LatePayment late = latePayment("failed", "manual-retry");
+        refunds.requestLatePaymentRefund(late.booking().id(), late.payment().id(), late.payment().amount());
+        refunds.processRequestedRefunds(Instant.now());
+        UUID refundId = jdbcTemplate.queryForObject("SELECT id FROM refunds WHERE booking_id=?", UUID.class, late.booking().id());
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM refunds WHERE id=?", String.class, refundId)).isEqualTo("REFUND_FAILED");
+
+        admin.retryFailedRefund(late.fixture().firstUserId(), refundId, java.util.Set.of());
+
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM refunds WHERE id=?", String.class, refundId)).isEqualTo("REQUESTED");
+        assertThat(jdbcTemplate.queryForObject("SELECT last_error_code FROM refunds WHERE id=?", String.class, refundId)).isNull();
+        assertThat(jdbcTemplate.queryForObject("SELECT attempt_count FROM refunds WHERE id=?", Integer.class, refundId)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT metadata->>'bookingCode' FROM audit_logs WHERE action='REFUND_MANUAL_RETRY_REQUESTED' AND entity_id=?",
+                String.class, refundId)).isEqualTo(late.booking().bookingCode());
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tickets WHERE booking_id=?", Integer.class, late.booking().id())).isZero();
     }
 

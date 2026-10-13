@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 type Props = {
   title: string
@@ -16,6 +17,7 @@ function focusableElements(container: HTMLElement): HTMLElement[] {
 }
 
 export function AdminDialog({ title, description, children, onClose, size = 'default' }: Props) {
+  const { t } = useTranslation()
   const dialogRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
@@ -52,14 +54,14 @@ export function AdminDialog({ title, description, children, onClose, size = 'def
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/40 p-4" role="presentation">
-      <button type="button" aria-label="Đóng hộp thoại" onClick={onClose} className="absolute inset-0 cursor-default" />
+      <button type="button" aria-label={t('adminCloseDialog', { defaultValue: 'Đóng hộp thoại' })} onClick={onClose} className="absolute inset-0 cursor-default" />
       <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="admin-dialog-title" className={`relative z-10 max-h-[calc(100vh-2rem)] w-full overflow-y-auto rounded-2xl border border-border bg-surface shadow-xl ${size === 'large' ? 'max-w-4xl' : 'max-w-xl'}`}>
         <header className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-4">
           <div>
             <h2 id="admin-dialog-title" className="text-lg font-bold text-text-primary">{title}</h2>
             {description && <p className="mt-1 text-sm text-text-secondary">{description}</p>}
           </div>
-          <button type="button" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl text-text-secondary hover:bg-primary-soft hover:text-primary focus-visible:outline-2 focus-visible:outline-primary" aria-label="Đóng hộp thoại"><X size={20} aria-hidden="true" /></button>
+          <button type="button" onClick={onClose} className="grid size-11 shrink-0 place-items-center rounded-xl text-text-secondary hover:bg-primary-soft hover:text-primary focus-visible:outline-2 focus-visible:outline-primary" aria-label={t('adminCloseDialog', { defaultValue: 'Đóng hộp thoại' })}><X size={20} aria-hidden="true" /></button>
         </header>
         <div className="p-5">{children}</div>
       </section>

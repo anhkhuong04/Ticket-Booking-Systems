@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đã hoàn tất P0 và đang triển khai LAK-200.2/200.3 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13; chỉ phần phụ thuộc backend tối thiểu. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
+> Đã hoàn tất các task P0 nền và LAK-200.2/200.3 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
 
 ## Quy ước và ràng buộc
 
@@ -118,12 +118,12 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [x] Implement API ở trên, ACTIVE/INACTIVE như schema hiện hữu; không thêm DRAFT/EXPIRED state DB. Update khóa cùng row với redemption rồi kiểm tra version/chính sách đã dùng; không giảm quota thấp hơn usage_count; audit before/after allowlist, GLOBAL.
 - [x] Test migration nâng cấp voucher/redemption cũ và schema rỗng; test CRUD/security/ArchUnit; commit `feat: add voucher administration APIs`.
 
-### LAK-200.3 — Màn quản trị voucher A10 (P1)
+### LAK-200.3 — Màn quản trị voucher A10 (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.2. **Files:** thêm `frontend/src/features/admin/AdminVouchersPage.tsx`, `VoucherEditorForm.tsx`, `voucherAdminApi.ts` và test tương ứng; sửa `App.tsx`, `AdminShell.tsx`, `i18n.ts`; tái dùng `AdminDialog.tsx`.
-- [ ] Viết test create/edit/status/filter/pagination, manager bị chặn, conflict version buộc reload; form khóa field đã dùng, không cho edit usage_count.
-- [ ] Tạo route SA-only `/admin/vouchers`; search/status/date filter URL; form FIXED/PERCENT/window/quota/phim/rạp, conversion UTC; hiển thị trạng thái hết hạn suy ra bằng thời gian nhưng giữ ACTIVE/INACTIVE dữ liệu nguồn.
-- [ ] Hoàn thiện loading/empty/error/retry, confirmation, keyboard/focus/mobile và copy Việt/Anh. Bật menu khi API/UI đã hoạt động; chạy kiểm tra FE; commit `feat: add voucher management screen`.
+- **Phụ thuộc:** 200.2. **Files:** `AdminVouchersPage.tsx`, `VoucherEditorForm.tsx`, `voucherAdminApi.ts`, `voucherUi.ts`, `voucherTranslations.ts` và test trong `frontend/src/features/admin/`; route/menu trong `App.tsx`/`AdminShell.tsx`, dialog dùng lại `AdminDialog.tsx`.
+- [x] Test create/edit/status/filter/pagination, manager bị chặn, conflict version buộc reload; form khóa field đã dùng, chỉ đọc usage_count.
+- [x] Route SA-only `/admin/vouchers`; filter URL; form FIXED/PERCENT/window/quota/phim/rạp và giờ Việt Nam ↔ UTC; nhãn hết hạn/chưa bắt đầu suy ra từ thời gian, tách khỏi ACTIVE/INACTIVE.
+- [x] Loading/empty/error/retry, xác nhận đổi status, keyboard/focus, bộ lọc mobile và copy Việt/Anh; menu đã bật. FE lint/typecheck/58 test/build đạt với tối đa 2 Vitest workers. Browser QA thực tế thuộc LAK-200.11.
 
 ### LAK-200.4 — Điều kiện phim/rạp và preview backend (P0)
 
@@ -207,10 +207,11 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [ ] **LAK-301 · P3 — Chuyển nhượng vé và scanner offline có đồng bộ.**
 - [ ] **LAK-302 · P3 — Multi-brand chỉ khi có yêu cầu kinh doanh thực tế.**
 
-## Bằng chứng đợt P0 2026-10-13
+## Bằng chứng triển khai đến 2026-10-13
 
-- Nhánh `feat/p0-voucher-audit-security`; 100/200.0/200.1/200.4/200.6 đã đạt. 200.2 chỉ có V25 schema phụ thuộc; CRUD/UI vẫn chưa làm. 104/200.11 chờ đủ P1 theo yêu cầu user.
-- Backend: `cmd /c mvnw.cmd verify` — 49 unit + 104 integration + 16 concurrency, 0 lỗi/skip. Frontend lint/typecheck/test/build — 42 test đạt; Vite có warning bundle >500 kB, chưa tối ưu ngoài phạm vi.
+- Nhánh `feat/p0-voucher-audit-security`; 100/200.0/200.1/200.2/200.3/200.4/200.6 đã đạt. 104/200.11 chờ đủ P1 theo yêu cầu user.
+- Backend sau 200.2: `cmd /c mvnw.cmd verify` — 49 unit + 116 integration + 22 concurrency, 0 lỗi/skip. Frontend sau 200.3: lint/typecheck/58 test/build đạt; Vitest giới hạn 2 workers để tránh timeout khi chạy đồng thời trên máy hiện tại. Vite còn warning bundle >500 kB.
+- Browser QA desktop/mobile chưa chạy được vì phiên này không có browser điều khiển khả dụng; kiểm tra này vẫn nằm trong 200.11.
 - RED/GREEN: audit immutability/context, preview scope/quota, terminal restoration/concurrency, production unsafe config/secret leakage, byte upload và client backend transport đã được tái hiện trước sửa.
 - 4 lỗi baseline do fixture dùng chung được sửa bằng listener dọn container test; scheduler tắt ở profile test, job được gọi rõ trong test để tránh race.
 - npm audit sau vá source-map-js: 0; OSV runtime Tomcat/Jackson đã vá và quét lại 0 advisory ở các tọa độ resolved. Chưa thử Cloudinary thật hoặc triển khai production.

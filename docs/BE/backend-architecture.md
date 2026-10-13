@@ -47,3 +47,11 @@ Hủy suất chỉ khóa row `showtimes` bằng `FOR UPDATE OF s`; không khóa 
 Reporting đã có summary/breakdown/voucher report. `ReportQueryService` và `ReportingMetricsCollector` trong application điều phối qua read port thuộc application của module nguồn; DTO nguồn không phụ thuộc reporting. Adapter JDBC chỉ đọc bảng sở hữu: booking + booking_items; payment; refund; showtime + showtime_seats; cinema + auditoriums; catalog labels; voucher + voucher_redemptions; ticket presence. SQL JOIN xuyên module của summary đã được thay bằng các port này, gồm cả operational alerts; không mở rộng refactor sang operations.
 
 Mỗi query chạy REPEATABLE_READ read-only. Booking/dimension facts dùng keyset batch tối đa 500; DAY giữ tối đa 366 aggregate, các nhóm còn lại hoàn thiện từng dimension, cộng totals toàn filter và chỉ giữ tối đa 100 row của trang yêu cầu. Top Movies dùng heap tối đa 5. Cách này tăng số read query/batch để giữ ownership và bộ nhớ có giới hạn; số batch phụ thuộc lịch sử trong scope. Index và số đo fixture tại `reporting-query-performance.md`; chưa thay bằng projection/BI. V12 unique SUCCESS payment/booking bảo đảm multiple payment attempts không nhân booking/ghế/discount.
+
+## CSV export (LAK-200.10)
+
+ReportExport điều phối ReportExportSnapshot (read-only REPEATABLE_READ), dùng traversal của ReportingMetricsCollector với row consumer/count có giới hạn 10.000. SHOWTIME gom financial facts theo batch tối đa 500 suất thay vì một query cursor mỗi suất; bucket theo showtimeId, giữ signed metrics và các nhóm refund-only/capacity-only. Không thêm SQL xuyên module hoặc projection.
+
+AuditExport dùng AuditQuery.export với predicate chung list, count trước và keyset `(created_at,id)` batch 500 trong cùng snapshot. Projection chỉ cột scalar allowlist; metadata JSON không được đọc. Common CsvEncoder chỉ encoding; CsvResponse chỉ response/header.
+
+Artifact hoàn tất và read transaction đã kết thúc rồi ExportAudit mới ghi sự kiện bằng transaction độc lập (5 giây). Như vậy không INSERT trong transaction read-only, không ghi GENERATED nếu source query/encoding/commit thất bại. Audit thất bại làm request thất bại trước download. Artifact buffered có giới hạn thay vì StreamingResponseBody, tránh headers thành công sớm hoặc snapshot mất khi chuyển thread; không có artifact job/lưu trữ nền.

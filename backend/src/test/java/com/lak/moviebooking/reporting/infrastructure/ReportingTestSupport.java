@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 
 @AutoConfigureMockMvc
-abstract class ReportingTestSupport extends SeatHoldManagementIT {
+public abstract class ReportingTestSupport extends SeatHoldManagementIT {
     @Autowired protected JdbcTemplate jdbc;
     @Autowired protected MockMvc mvc;
     @Autowired protected AccessTokenIssuer tokens;

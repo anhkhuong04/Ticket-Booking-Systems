@@ -82,6 +82,14 @@ public class GlobalApiExceptionHandler {
         return response(HttpStatus.CONTENT_TOO_LARGE,"MEDIA_UPLOAD_TOO_LARGE","Uploaded file exceeds the size limit",request,List.of());
     }
 
+    @ExceptionHandler({org.springframework.transaction.TransactionTimedOutException.class, org.springframework.dao.QueryTimeoutException.class})
+    ResponseEntity<ApiErrorResponse> handleTimeout(Exception exception,HttpServletRequest request) {
+        if (!java.util.Set.of("/api/admin/reports/export", "/api/admin/audit-logs/export").contains(request.getRequestURI())) {
+            return handleUnexpected(exception, request);
+        }
+        return response(HttpStatus.SERVICE_UNAVAILABLE,"EXPORT_TIMED_OUT","The operation timed out; narrow the filters or retry",request,List.of());
+    }
+
 	@ExceptionHandler(Exception.class)
 	ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception, HttpServletRequest request) {
 		LOGGER.error(

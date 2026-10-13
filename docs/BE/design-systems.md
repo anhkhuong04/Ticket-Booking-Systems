@@ -383,6 +383,8 @@ Audit mới dùng `scope_type` GLOBAL/CINEMA/UNKNOWN, cinema_id khi CINEMA và r
 | `outbox_events` | `id`, `event_type`, `aggregate_id`, `payload`, `status`, `retry_count` | Gửi email/event đáng tin cậy |
 | `audit_logs` | `id`, `actor_id`, `action`, `entity_type`, `entity_id`, `metadata`, `created_at` | Không cập nhật sau khi ghi |
 
+CSV đồng bộ cho report/audit dùng cùng quyền và filter với list, tối đa 10.000 dòng và một snapshot REPEATABLE_READ. Vượt giới hạn trả 422 trước download; source đọc theo batch 500, chỉ giữ artifact có giới hạn. UTF-8 BOM, quoting/CRLF và vô hiệu formula text; tiền âm là số. Audit CSV chỉ cột scalar allowlist, không JSON metadata/PII. Export ghi actor/filter typed/requestId/count/status GENERATED sau khi artifact thành công; failure ghi FAILED, không coi browser nhận file là sự kiện hoàn tất. Explicit cinema filter dùng CINEMA; nhiều/tất cả rạp dùng GLOBAL để sự kiện export xuyên scope chỉ SA đọc. Rate limit chung 5/phút/actor, snapshot timeout 1–30 giây. Chi tiết API/header/error tại `api-conventions.md`.
+
 ### 9.9. Quan hệ chính
 
 ```mermaid

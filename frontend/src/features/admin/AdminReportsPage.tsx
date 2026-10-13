@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { isAxiosError } from 'axios'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { CsvExportButton } from './CsvExportButton'
 import { AdminDialog } from './AdminDialog'
 import { getAdminCinemas, type CinemaAdmin } from './adminApi'
-import { getReportBreakdown, getReportMovies, getVoucherReport, type BreakdownReport, type BreakdownRow, type ReportMoviePage, type ReportSearch, type VoucherReport } from './reportingApi'
+import { exportReportCsv, getReportBreakdown, getReportMovies, getVoucherReport, type BreakdownReport, type BreakdownRow, type ReportMoviePage, type ReportSearch, type VoucherReport } from './reportingApi'
 import { ReportBreakdownTable, VoucherReportTable, ReportPageChart } from './ReportBreakdownTable'
 import { isMoney, revenueMetrics, voucherMetrics } from './reportingCopy'
 import { voucherButton, voucherControl } from './voucherUi'
@@ -101,7 +102,7 @@ export function AdminReportsPage() {
   return <main className="space-y-5 p-4 sm:p-6 lg:p-8">
     <header className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-bold">{t('reportsTitle')}</h2><p className="mt-2 text-sm text-text-secondary">{t('reportHint')}</p></div><button className={voucherButton} disabled={loading} onClick={() => setRetry(value => value + 1)}>{t('reportRefresh')}</button></header>
     {(cinemasError || options?.failed) && <div role="alert"><p>{t('reportOptionsError')}</p><button className={voucherButton} onClick={() => setOptionsRetry(value => value + 1)}>{t('retry')}</button></div>}
-    <div className="rounded-xl border border-border bg-surface p-4"><div className="hidden md:block">{filters}</div><button className={`${voucherButton} md:hidden`} onClick={() => setFilterOpen(true)}>{t('reportFilters')}</button></div>
+    <div className="rounded-xl border border-border bg-surface p-4"><div className="hidden md:block">{filters}</div><button className={`${voucherButton} md:hidden`} onClick={() => setFilterOpen(true)}>{t('reportFilters')}</button><CsvExportButton key={query} disabled={loading || !result} load={signal => exportReportCsv({ report: mode, from: params.get('from') ?? today, to: params.get('to') ?? today, cinemaId: params.get('cinemaId') || undefined, movieId: params.get('movieId') || undefined, voucherId: mode === 'VOUCHERS' ? params.get('voucherId') || undefined : undefined, groupBy: group(params.get('groupBy')), sort: params.get('sort') ?? 'key,asc' }, signal)} /></div>
     <div role="tablist" aria-label={t('reportsTitle')} className="flex flex-wrap gap-2">{(['BREAKDOWN', 'VOUCHERS'] as const).map(value => <button key={value} id={`report-tab-${value}`} role="tab" tabIndex={mode === value ? 0 : -1} aria-selected={mode === value} aria-controls="report-panel" className={`${voucherButton} ${mode === value ? 'border-primary bg-primary-soft' : ''}`} onClick={() => tab(value)} onKeyDown={event => { if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'BREAKDOWN' : event.key === 'End' ? 'VOUCHERS' : value === 'BREAKDOWN' ? 'VOUCHERS' : 'BREAKDOWN'; tab(next); document.getElementById(`report-tab-${next}`)?.focus() } }}>{t(value === 'BREAKDOWN' ? 'reportRevenueTab' : 'reportVoucherTab')}</button>)}</div>
     <section id="report-panel" role="tabpanel" aria-labelledby={`report-tab-${mode}`} aria-busy={loading} className="space-y-4">
       {loading && !result ? <div role="status" className="space-y-4"><p>{t('reportLoading')}</p><div aria-hidden="true" className="grid animate-pulse gap-3 sm:grid-cols-2 xl:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <div key={index} className="h-24 rounded-xl bg-surface border border-border" />)}</div><div aria-hidden="true" className="h-64 animate-pulse rounded-xl border border-border bg-surface" /></div> : loadError && !result ? <div><p role="alert">{t('reportError')}</p><button className={voucherButton} onClick={() => setRetry(value => value + 1)}>{t('retry')}</button></div> : result && <>

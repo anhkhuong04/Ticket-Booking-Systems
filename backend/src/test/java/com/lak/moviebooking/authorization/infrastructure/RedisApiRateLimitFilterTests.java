@@ -35,6 +35,28 @@ class RedisApiRateLimitFilterTests {
 		SecurityContextHolder.clearContext();
 	}
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"/api/admin/reports/export","/api/admin/audit-logs/export"})
+    void rateLimitsBothExportsAndFailsClosed(String path) throws Exception {
+        when(redis.execute(any(DefaultRedisScript.class),anyList(),anyString())).thenReturn(6L);
+        MockHttpServletRequest request=new MockHttpServletRequest("GET",path);
+        MockHttpServletResponse response=new MockHttpServletResponse();
+        FilterChain chain=mock(FilterChain.class);
+        filter.doFilter(request,response,chain);
+        verify(responseWriter).write(request,response,429,"RATE_LIMITED","Too many requests. Please try again later");
+        assertThat(response.getHeader("Retry-After")).isEqualTo("60");
+        verifyNoInteractions(chain);
+    }
+    @Test void refusesExportWhenRedisIsUnavailable() throws Exception {
+        when(redis.execute(any(DefaultRedisScript.class),anyList(),anyString())).thenThrow(new RedisConnectionFailureException("offline"));
+        MockHttpServletRequest request=new MockHttpServletRequest("GET","/api/admin/audit-logs/export");
+        MockHttpServletResponse response=new MockHttpServletResponse();
+        FilterChain chain=mock(FilterChain.class);
+        filter.doFilter(request,response,chain);
+        verify(responseWriter).write(request,response,503,"RATE_LIMIT_UNAVAILABLE","Please try again shortly");
+        verifyNoInteractions(chain);
+    }
+
 	@Test
 	void rejectsOverLimitTicketScanWithoutCallingTheController() throws Exception {
 		when(redis.execute(any(DefaultRedisScript.class), anyList(), anyString())).thenReturn(3L);

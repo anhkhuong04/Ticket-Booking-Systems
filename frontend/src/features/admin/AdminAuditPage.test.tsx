@@ -3,9 +3,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import i18n from '../../i18n'
 import { AdminAuditPage } from './AdminAuditPage'
-import { findAuditLog, searchAuditLogs } from './auditApi'
+import { exportAuditCsv, findAuditLog, searchAuditLogs } from './auditApi'
 import { getAdminCinemas } from './adminApi'
-vi.mock('./auditApi', () => ({ findAuditLog: vi.fn(), searchAuditLogs: vi.fn() }))
+vi.mock('./auditApi', () => ({ exportAuditCsv: vi.fn(), findAuditLog: vi.fn(), searchAuditLogs: vi.fn() }))
+vi.mock('../../shared/api/csvDownload', async importOriginal => ({ ...await importOriginal<typeof import('../../shared/api/csvDownload')>(), saveCsv: vi.fn() }))
 vi.mock('./adminApi', () => ({ getAdminCinemas: vi.fn() }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: { roles: ['CINEMA_MANAGER'] } }) }))
 const row = { id: 'log-1', actorId: 'actor-1', action: 'SHOWTIME_CANCELLED', entityType: 'showtime', entityId: 'showtime-1', scopeType: 'CINEMA' as const, cinemaId: 'cinema-1', requestId: 'request-1', createdAt: '2026-10-13T00:00:00Z', metadata: { beforeStatus: 'SCHEDULED', afterStatus: 'CANCELLED' } }
@@ -32,4 +33,12 @@ it('shows safe errors, retry and empty states', async () => {
   vi.mocked(searchAuditLogs).mockResolvedValue({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   expect(await screen.findByText('No matching audit events.')).toBeInTheDocument()
+})
+
+it('exports the complete applied audit predicate without page or size', async () => {
+  vi.mocked(exportAuditCsv).mockResolvedValue({ blob: new Blob(['csv']), filename: 'audit-logs.csv' })
+  render(<MemoryRouter initialEntries={['/admin/audit?from=2026-10-01T00:00:00Z&to=2026-10-14T00:00:00Z&cinemaId=cinema-1&action=SHOWTIME_CANCELLED&actorId=actor-1&entityType=showtime&entityId=showtime-1&requestId=request-1&page=2']}><AdminAuditPage /></MemoryRouter>)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+  await waitFor(() => expect(exportAuditCsv).toHaveBeenCalledWith({ from: '2026-10-01T00:00:00Z', to: '2026-10-14T00:00:00Z', cinemaId: 'cinema-1', action: 'SHOWTIME_CANCELLED', actorId: 'actor-1', entityType: 'showtime', entityId: 'showtime-1', requestId: 'request-1' }, expect.any(AbortSignal)))
 })

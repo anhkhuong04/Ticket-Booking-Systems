@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthProvider'
+import { CsvExportButton } from './CsvExportButton'
 import { AdminDialog } from './AdminDialog'
 import { getAdminCinemas, type CinemaAdmin } from './adminApi'
-import { findAuditLog, searchAuditLogs, type AuditLog, type AuditPage, type AuditSearch } from './auditApi'
+import { exportAuditCsv, findAuditLog, searchAuditLogs, type AuditLog, type AuditPage, type AuditSearch } from './auditApi'
 import { vietnamInput, vietnamInstant, voucherButton, voucherControl } from './voucherUi'
 import './auditCopy'
 
@@ -68,7 +69,11 @@ export function AdminAuditPage() {
   return <main className="space-y-5 p-4 sm:p-6 lg:p-8">
     <header><h2 className="text-xl font-bold">{t('adminAudit')}</h2><p className="mt-2 text-sm text-text-secondary">{t('auditHint')}</p></header>
     {optionsError && <div role="alert"><p>{t('auditOptionsError')}</p><button className={voucherButton} onClick={() => setOptionsRetry(value => value + 1)}>{t('retry')}</button></div>}
-    <div className="rounded-xl border border-border bg-surface p-4"><div className="hidden md:block"><Filters key={query} params={params} defaults={defaults} cinemas={cinemas} apply={apply} /></div><button className={`${voucherButton} md:hidden`} onClick={() => setFilterOpen(true)}>{t('auditFilters')}</button></div>
+    <div className="rounded-xl border border-border bg-surface p-4"><div className="hidden md:block"><Filters key={query} params={params} defaults={defaults} cinemas={cinemas} apply={apply} /></div><button className={`${voucherButton} md:hidden`} onClick={() => setFilterOpen(true)}>{t('auditFilters')}</button><CsvExportButton key={query} disabled={loading || !data} load={signal => {
+      const filters: Omit<AuditSearch, 'page' | 'size'> = { from: params.get('from') || defaults.from, to: params.get('to') || defaults.to }
+      for (const field of filterKeys) filters[field] = params.get(field) || undefined
+      return exportAuditCsv(filters, signal)
+    }} /></div>
     <section aria-busy={loading} className="rounded-xl border border-border bg-surface">
       {loading ? <p role="status" className="p-5">{t('loading')}</p> : loaded?.failed ? <div className="p-5"><p role="alert">{t('auditError')}</p><button className={voucherButton} onClick={() => setRetry(value => value + 1)}>{t('retry')}</button></div> : !data?.content.length ? <p className="p-5">{t('auditEmpty')}</p> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr>{['auditTime', 'auditActor', 'auditAction', 'auditEntityType', 'auditCinema', 'auditRequest', 'auditActions'].map(label => <th key={label} scope="col" className="p-3">{t(label)}</th>)}</tr></thead><tbody>{data.content.map(log => <tr key={log.id} className="border-t border-border"><td className="p-3">{date(log.createdAt)}</td><td className="p-3 break-all">{log.actorId ?? '—'}</td><th scope="row" className="p-3">{log.action}</th><td className="p-3">{log.entityType}<span className="block break-all text-text-secondary">{log.entityId ?? '—'}</span></td><td className="p-3">{log.scopeType}<span className="block break-all">{log.cinemaId ?? '—'}</span></td><td className="p-3 break-all">{log.requestId ?? '—'}</td><td className="p-3"><button className={voucherButton} onClick={() => void open(log.id)}>{t('auditView', { id: log.id })}</button></td></tr>)}</tbody></table></div>}
       {data && data.totalPages > 0 && <nav aria-label={t('adminAudit')} className="flex items-center justify-end gap-3 p-4"><span>{t('pageOf', { page: data.page + 1, total: data.totalPages })}</span><button disabled={data.page === 0} className={voucherButton} onClick={() => page(data.page - 1)}>{t('previous')}</button><button disabled={data.page + 1 >= data.totalPages} className={voucherButton} onClick={() => page(data.page + 1)}>{t('next')}</button></nav>}

@@ -14,6 +14,9 @@ public final class AuditMetadata {
     private static boolean valid(String key, String value) {
         if (value.length() > 2048) return false;
         String name = key.toLowerCase(java.util.Locale.ROOT);
+        if (name.equals("filterfrom") || name.equals("filterto")) { try { Instant.parse(value); return true; } catch (java.time.format.DateTimeParseException ignored) { return false; } }
+        if (name.equals("filterentitytype")) return value.matches("[a-z][a-z0-9_]{0,119}");
+        if (name.equals("filterrequestid")) return value.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}");
         if ("null".equals(value)) return true;
         if (name.endsWith("movieids") || name.endsWith("cinemaids")) {
             if (!value.startsWith("[") || !value.endsWith("]")) return false;

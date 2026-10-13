@@ -8,6 +8,7 @@ public record AuditRecord(UUID actorId, String action, String entityType, UUID e
                           Scope scopeType, UUID cinemaId, String requestId, Map<String, String> metadata) {
     public enum Scope { GLOBAL, CINEMA, UNKNOWN }
     private static final Set<String> SAFE_FIELDS = Set.of(
+            "filterFrom", "filterTo", "filterActorId", "filterEntityId", "filterRequestId", "filterAction", "filterEntityType", "movieId", "voucherId", "report", "groupBy", "sortDirection",
             "status", "beforeStatus", "afterStatus", "cinemaId", "seatCount", "scope", "profileId",
             "workflow", "bookingId", "bookingCode", "count", "contentType", "sizeBytes", "path", "requiredAuthority",
             "version", "discountType", "discountValue", "discountAmount", "minOrderAmount", "maxDiscountAmount",

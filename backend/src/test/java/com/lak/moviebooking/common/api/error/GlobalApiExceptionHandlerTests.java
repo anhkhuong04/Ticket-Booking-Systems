@@ -77,6 +77,21 @@ class GlobalApiExceptionHandlerTests {
 				.andExpect(jsonPath("$.violations[0].message").value("must not be blank"));
 	}
 
+    @Test
+    void mapsTimeoutsOnlyForExportsAndKeepsOtherApiSemantics() {
+        var handler=new GlobalApiExceptionHandler(Clock.fixed(NOW,ZoneOffset.UTC));
+        var failure=new org.springframework.transaction.TransactionTimedOutException("private database timeout details");
+        for(String path:new String[]{"/api/admin/reports/export","/api/admin/audit-logs/export"}) {
+            var response=handler.handleTimeout(failure,new org.springframework.mock.web.MockHttpServletRequest("GET",path));
+            assertThat(response.getStatusCode().value()).isEqualTo(503);
+            assertThat(response.getBody().code()).isEqualTo("EXPORT_TIMED_OUT");
+            assertThat(response.getBody().message()).doesNotContain("private");
+        }
+        var other=handler.handleTimeout(failure,new org.springframework.mock.web.MockHttpServletRequest("GET","/api/admin/reports/breakdown"));
+        assertThat(other.getStatusCode().value()).isEqualTo(500);
+        assertThat(other.getBody().code()).isEqualTo("INTERNAL_ERROR");
+    }
+
 	@Test
 	void replacesUnsafeRequestId() throws Exception {
 		mockMvc.perform(get("/test/errors/conflict")

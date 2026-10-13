@@ -40,6 +40,12 @@ Spring Boot cung cấp health indicator cho datasource và Redis. Endpoint
 - `test`: dùng Testcontainers PostgreSQL/Redis, tắt outbox scheduler và giảm log xuống `WARN`.
 - `prod`: chỉ nhận cấu hình từ environment/secret store của runtime, log mức `INFO`, health detail vẫn bị ẩn và có xử lý forwarded headers.
 
+## CSV export
+
+`LAK_EXPORT_TIMEOUT_SECONDS=30` áp cho transaction nguồn REPEATABLE_READ; cấu hình hợp lệ 1–30 giây, ứng dụng từ chối giá trị ngoài khoảng. Audit artifact riêng tối đa 5 giây; Axios download timeout 35 giây. Reports/Audit chia sẻ `EXPORT_RATE_LIMIT=5`, `EXPORT_RATE_LIMIT_WINDOW=1m` theo actor trong Redis; Redis lỗi trả 503, không bypass. Proxy cần cho phép request tối thiểu 35 giây và headers Content-Disposition/Retry-After/X-Request-Id (CORS đã expose).
+
+CSV tối đa 10.000 dòng, không lưu server hoặc cache; vượt limit 422, timeout 503 trước download. Thu hẹp filter khi gặp limit/timeout; không tăng quota/timeout để che query chậm. Các sự kiện REPORT_EXPORTED/AUDIT_EXPORTED status GENERATED nghĩa là artifact server đã tạo; hủy/đứt kết nối browser có thể xảy ra sau đó. FAILED không có count/sizeBytes vì chưa tạo artifact hoàn chỉnh. Không dùng những sự kiện này làm bằng chứng khách đã tải file.
+
 ## Production security gate (LAK-100)
 
 `.env` chỉ import ở local. Production yêu cầu HTTPS cho CORS/payment checkout/reset URL, cookie secure, ba secret JWT/QR/webhook riêng biệt dài ít nhất 32 byte và không dùng placeholder. Chỉ chấp nhận INFO/WARN/ERROR/OFF cho root/package log; direct media signing bị tắt. Mỗi preview tối đa 20/phút/actor, export 5/phút/actor (cấu hình VOUCHER_PREVIEW_RATE_LIMIT[_WINDOW], EXPORT_RATE_LIMIT[_WINDOW]); Redis lỗi/không trả kết quả làm API rate limit trả 503 và Retry-After, không bỏ bảo vệ.

@@ -1800,7 +1800,7 @@ Thêm groupBy DAY/MOVIE/CINEMA/SHOWTIME, pagination và nút CSV cạnh filter. 
 
 Reports dùng cùng định nghĩa metric, timezone và cinema scope với Dashboard. Đây là màn breakdown chi tiết theo thời gian/phim/rạp; Dashboard chỉ cung cấp snapshot và drill-down.
 
-Implementation 200.9: chart đặt giữa KPI và bảng, ghi rõ chỉ dùng dữ liệu trang hiện tại; tab Voucher thay chart/occupancy bằng nhãn payment và quota lifecycle. Bộ lọc mobile là drawer; table cuộn ngang. CSV cạnh filter thuộc 200.10. Khi refresh cùng filter, snapshot cũ giữ nguyên với trạng thái đang cập nhật/lỗi mạng; đổi filter dùng skeleton, sai quyền xóa snapshot cũ.
+Implementation 200.9/200.10: chart đặt giữa KPI và bảng, ghi rõ chỉ dùng dữ liệu trang hiện tại; tab Voucher thay chart/occupancy bằng nhãn payment và quota lifecycle. Bộ lọc mobile là drawer; table cuộn ngang. CSV cạnh filter xuất toàn filter đã áp dụng; có giới hạn 10.000 dòng, busy/cancel và lỗi/retry, cùng layout desktop/mobile. Khi refresh cùng filter, snapshot cũ giữ nguyên với trạng thái đang cập nhật/lỗi mạng; đổi filter dùng skeleton, sai quyền xóa snapshot cũ.
 
 ---
 

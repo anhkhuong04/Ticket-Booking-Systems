@@ -3,9 +3,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import i18n from '../../i18n'
 import { AdminReportsPage } from './AdminReportsPage'
-import { getReportBreakdown, getVoucherReport, getReportMovies } from './reportingApi'
+import { exportReportCsv, getReportBreakdown, getVoucherReport, getReportMovies } from './reportingApi'
 import { getAdminCinemas } from './adminApi'
-vi.mock('./reportingApi', () => ({ getReportBreakdown: vi.fn(), getVoucherReport: vi.fn(), getReportMovies: vi.fn() }))
+vi.mock('./reportingApi', () => ({ exportReportCsv: vi.fn(), getReportBreakdown: vi.fn(), getVoucherReport: vi.fn(), getReportMovies: vi.fn() }))
+vi.mock('../../shared/api/csvDownload', async importOriginal => ({ ...await importOriginal<typeof import('../../shared/api/csvDownload')>(), saveCsv: vi.fn() }))
 vi.mock('./adminApi', () => ({ getAdminCinemas: vi.fn() }))
 vi.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ user: { roles: ['CINEMA_MANAGER'] } }) }))
 const totals = { grossRevenue: 100, refundedAmount: 200, netRevenue: -100, bookings: 4, seatsSold: 9, soldSeats: 0, capacity: 0, occupancyPercent: null }
@@ -99,4 +100,19 @@ it('keeps a marked snapshot on network errors and removes it when scope is denie
   vi.mocked(getReportBreakdown).mockRejectedValueOnce({ isAxiosError: true, response: { status: 403 } })
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Period totals' })).not.toBeInTheDocument())
+})
+
+it('exports all applied report filters without page or size for both tabs', async () => {
+  vi.mocked(exportReportCsv).mockResolvedValue({ blob: new Blob(['csv']), filename: 'reports-breakdown.csv' })
+  render(<MemoryRouter initialEntries={['/admin/reports?from=2026-10-13&to=2026-10-14&cinemaId=cinema-1&movieId=movie-1&groupBy=MOVIE&sort=key,desc&page=2&voucherId=voucher-1']}><AdminReportsPage /></MemoryRouter>)
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled())
+  fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-10-01' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+  await waitFor(() => expect(exportReportCsv).toHaveBeenCalledWith({ report: 'BREAKDOWN', from: '2026-10-13', to: '2026-10-14', cinemaId: 'cinema-1', movieId: 'movie-1', voucherId: undefined, groupBy: 'MOVIE', sort: 'key,desc' }, expect.any(AbortSignal)))
+  fireEvent.click(screen.getByRole('tab', { name: 'Voucher report' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled())
+  fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }))
+  await waitFor(() => expect(exportReportCsv).toHaveBeenLastCalledWith(expect.objectContaining({ report: 'VOUCHERS', voucherId: 'voucher-1', cinemaId: 'cinema-1', movieId: 'movie-1' }), expect.any(AbortSignal)))
+  expect(vi.mocked(exportReportCsv).mock.calls[1][0]).not.toHaveProperty('page')
+  expect(vi.mocked(exportReportCsv).mock.calls[1][0]).not.toHaveProperty('size')
 })

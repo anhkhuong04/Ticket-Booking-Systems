@@ -68,9 +68,16 @@ class ReportingMetricsCollector {
         ReportBreakdown.Row row(String key,String label,UUID movie,UUID cinema,UUID showtime,Instant start) { return new ReportBreakdown.Row(key,label,movie,cinema,showtime,start,gross,refunded,net(),bookings,seats,sold,capacity,occupancy()); }
     }
     private static class Page<T> {
-        final List<T> rows=new ArrayList<>(); final long offset; final int size; long count;
-        Page(int page,int size) { this.offset=(long)page*size;this.size=size; }
-        void add(T row) { if(count>=offset && count-offset<size) rows.add(row);count++; }
+        final List<T> rows=new ArrayList<>(); final long offset; final int size; long count; final Consumer<T> visitor;
+        Page(int page,int size) { this(page,size,null); }
+        Page(int page,int size,Consumer<T> visitor) { this.offset=(long)page*size;this.size=size;this.visitor=visitor; }
+        void add(T row) {
+            if(visitor!=null) {
+                if(count>=10_000) throw ApplicationException.businessRule("EXPORT_LIMIT_EXCEEDED","Export is limited to 10000 rows");
+                visitor.accept(row);
+            } else if(count>=offset && count-offset<size) rows.add(row);
+            count++;
+        }
         int pages() { return Math.toIntExact((count+size-1)/size); }
     }
     private List<ScopedShow> scoped(List<ShowtimeFact> facts, Context x) {
@@ -115,13 +122,16 @@ class ReportingMetricsCollector {
         while(true) { var batch=bookings.batch(shows,voucher,after,BATCH);if(batch.isEmpty()) return;visit.accept(batch);after=batch.getLast().id();if(batch.size()<BATCH) return; }
     }
     private void financial(Context x, List<BookingFact> rows, Function<LocalDate,Metrics> bucket) {
+        financial(x,rows,(booking,date)->bucket.apply(date));
+    }
+    private void financial(Context x, List<BookingFact> rows, java.util.function.BiFunction<BookingFact,LocalDate,Metrics> bucket) {
         if(rows.isEmpty()) return;
         var byId=rows.stream().collect(Collectors.toMap(BookingFact::id,Function.identity()));
         for(var paid:payments.paid(byId.keySet(),x.from,x.to)) {
-            var m=bucket.apply(paid.date());var booking=byId.get(paid.bookingId());
+            var booking=byId.get(paid.bookingId());var m=bucket.apply(booking,paid.date());
             m.gross=Math.addExact(m.gross,paid.amount());m.bookings=Math.addExact(m.bookings,1);m.seats=Math.addExact(m.seats,booking.seats());m.discount=Math.addExact(m.discount,booking.discountAmount());
         }
-        for(var refund:refunds.refunded(byId.keySet(),x.from,x.to)) { var m=bucket.apply(refund.date());m.refunded=Math.addExact(m.refunded,refund.amount()); }
+        for(var refund:refunds.refunded(byId.keySet(),x.from,x.to)) { var m=bucket.apply(byId.get(refund.bookingId()),refund.date());m.refunded=Math.addExact(m.refunded,refund.amount()); }
     }
     Map<LocalDate,Metrics> daily(ReportingCriteria criteria, Set<UUID> scope, boolean all) {
         Context x=new Context(criteria,scope,all);Map<LocalDate,Metrics> result=new TreeMap<>();
@@ -146,7 +156,13 @@ class ReportingMetricsCollector {
         }
     }
     ReportBreakdown breakdown(ReportingCriteria c,Set<UUID> scope,boolean all,Instant asOf) {
-        Context x=new Context(c,scope,all);Page<ReportBreakdown.Row> page=new Page<>(c.page(),c.size());Metrics total=new Metrics();
+        return breakdown(c,scope,all,asOf,new Page<>(c.page(),c.size()));
+    }
+    long exportBreakdown(ReportingCriteria c,Set<UUID> scope,boolean all,Instant asOf,Consumer<ReportBreakdown.Row> visit) {
+        return breakdown(c,scope,all,asOf,new Page<>(0,100,visit)).totalElements();
+    }
+    private ReportBreakdown breakdown(ReportingCriteria c,Set<UUID> scope,boolean all,Instant asOf,Page<ReportBreakdown.Row> page) {
+        Context x=new Context(c,scope,all);Metrics total=new Metrics();
         switch(c.groupBy()) {
             case DAY -> { var days=daily(c,scope,all);var entries=new ArrayList<>(days.entrySet());if(c.descending()) java.util.Collections.reverse(entries);for(var entry:entries) { total.add(entry.getValue());page.add(entry.getValue().row(entry.getKey().toString(),entry.getKey().toString(),null,null,null)); } }
             case MOVIE -> movieGroups(c,scope,all,(movie,m)->{ total.add(m);page.add(m.row(movie.id().toString(),movie.title(),movie.id(),null,null)); });
@@ -158,9 +174,15 @@ class ReportingMetricsCollector {
             }
             case SHOWTIME -> scanShows(x,true,batch->{
                 var titles=movies.titles(batch.stream().map(s->s.fact.movieId()).collect(Collectors.toSet()));
+                Map<UUID,Metrics> metrics=new java.util.HashMap<>();
                 for(var show:batch) {
                     Metrics m=new Metrics();m.sold=show.fact.sold();m.capacity=show.fact.capacity();
-                    bookingBatches(Set.of(show.fact.id()),null,rows->financial(x,rows,day->m));
+                    metrics.put(show.fact.id(),m);
+                }
+                // One source cursor for a bounded showtime batch, including refund-only rows.
+                bookingBatches(metrics.keySet(),null,rows->financial(x,rows,(booking,date)->metrics.get(booking.showtimeId())));
+                for(var show:batch) {
+                    Metrics m=metrics.get(show.fact.id());
                     if(m.hasFacts()) { total.add(m);String label=titles.getOrDefault(show.fact.movieId(),show.fact.movieId().toString());page.add(m.row(show.fact.id().toString(),label,show.fact.movieId(),show.auditorium.cinemaId(),show.fact.id(),show.fact.startAt())); }
                 }return true;
             });
@@ -168,7 +190,13 @@ class ReportingMetricsCollector {
         return new ReportBreakdown(c.groupBy().name(),total.totals(),asOf,List.copyOf(page.rows),c.page(),c.size(),page.count,page.pages());
     }
     VoucherReport voucherReport(ReportingCriteria c,Set<UUID> scope,boolean all,Instant asOf) {
-        Context x=new Context(c,scope,all);Page<VoucherReport.Row> page=new Page<>(c.page(),c.size());Metrics total=new Metrics();UUID after=null;
+        return voucherReport(c,scope,all,asOf,new Page<>(c.page(),c.size()));
+    }
+    long exportVouchers(ReportingCriteria c,Set<UUID> scope,boolean all,Instant asOf,Consumer<VoucherReport.Row> visit) {
+        return voucherReport(c,scope,all,asOf,new Page<>(0,100,visit)).totalElements();
+    }
+    private VoucherReport voucherReport(ReportingCriteria c,Set<UUID> scope,boolean all,Instant asOf,Page<VoucherReport.Row> page) {
+        Context x=new Context(c,scope,all);Metrics total=new Metrics();UUID after=null;
         while(true) { var batch=vouchers.batch(c.voucherId(),after,c.descending(),BATCH);if(batch.isEmpty()) break;
             for(var voucher:batch) {
                 Metrics m=new Metrics();

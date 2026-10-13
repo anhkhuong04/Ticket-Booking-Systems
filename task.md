@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đã hoàn tất các task P0 nền và LAK-200.2–200.9 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13. CSV (200.10) và nghiệm thu tổng thể (104/200.11) còn mở. `[x]` không thay cho nghiệm thu release.
+> Đã hoàn tất các task P0 nền và LAK-200.2–200.10 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13. Nghiệm thu tổng thể (104/200.11) còn mở. `[x]` không thay cho nghiệm thu release.
 
 ## Quy ước và ràng buộc
 
@@ -167,13 +167,13 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - **Kiểm tra:** frontend lint/typecheck/73 test/build đạt; Vite còn warning bundle >500 kB, lint chỉ warning cũ. Browser QA thực tế chưa chạy được vì inventory tool không có browser; nghiệm thu này ở 200.11. CSV ở 200.10.
 
 
-### LAK-200.10 — CSV báo cáo/audit có giới hạn và truy vết (P1)
+### LAK-200.10 — CSV báo cáo/audit có giới hạn và truy vết (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.7, 200.8, 200.9. **Files:** thêm `reporting/application/ReportExport.java`, `reporting/api/ReportExportController.java`, `audit/application/AuditExport.java`; mở rộng AuditController/query; helper CSV trong `common` chỉ encoding; thêm nút export trong AdminReportsPage/AdminAuditPage và API tương ứng; sửa rate-limit/config/docs.
-- [ ] Viết `reporting/api/ReportExportIT.java`, `audit/api/AuditExportIT.java` và FE test: cross-scope, full filter không chỉ trang, Unicode/dấu phẩy/quote/newline, formula text, tiền âm là số, quá 10.000 dòng từ chối, cancel/retry/error không tải file lỗi JSON.
-- [ ] Query/count/export dùng một snapshot REPEATABLE_READ, bounded memory và cùng predicate với list; vượt limit fail trước headers/download. Audit export chỉ field allowlist, không xuất JSON metadata tự do, email/phone/QR/signature.
-- [ ] Audit hành động xuất với actor/filter đã sanitize/count/requestId/status; chỉ ghi hoàn tất khi server tạo artifact thành công, không khẳng định browser đã nhận. Thêm rate limit và timeout, Content-Disposition tên file an toàn, UTF-8 BOM.
-- [ ] UI download bằng Axios blob + kiểm tra content type/error, busy/cancel/retry và cleanup object URL; chạy BE/FE security/export tests; commit `feat: export scoped reports and audit as CSV`.
+- [x] API export toàn filter với cùng scope/predicate/metric/order của list, một REPEATABLE_READ snapshot. Source batch 500, encode từng row; đúng 10.000 được phép, dòng 10.001 trả 422 trước download. SHOWTIME gom financial facts theo batch để tránh timeout do query riêng từng suất.
+- [x] CSV UTF-8 BOM/CRLF/escaping Unicode/comma/quote/newline; formula/control text được vô hiệu, tiền âm vẫn numeric. Audit chỉ scalar allowlist, không đọc metadata JSON/PII; tên file cố định, no-store/nosniff. Rate limit 5/phút/actor, Redis fail closed; timeout nguồn cấu hình 1–30 giây.
+- [x] Audit export sau snapshot: actor/filter typed/requestId/status GENERATED hoặc FAILED; count/sizeBytes khi artifact hoàn tất, không xác nhận browser nhận. CINEMA khi filter rạp cụ thể; nhiều rạp ghi GLOBAL chỉ SA tra cứu. UI Axios blob kiểm tra content type/error, busy/cancel/retry, bỏ response cũ và cleanup object URL.
+- **Files:** ReportExport/ReportExportSnapshot/ReportExportController, AuditExport/ExportAudit/JdbcAuditQuery, common CSV/config; CsvExportButton/csvDownload và API/pages/tests; docs BE/FE.
+- **Kiểm tra:** clean verify đạt 55 unit + 163 integration + 22 concurrency; frontend lint/typecheck/82 test/build đạt. Review thêm timeout chỉ dành export; không thay contract timeout API khác. Browser/spreadsheet thực tế thuộc 200.11. Commit `feat: export scoped reports and audit as CSV`.
 
 ### LAK-200.11 — Nghiệm thu tích hợp và cập nhật tiến độ (P0)
 
@@ -200,8 +200,8 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 ## Bằng chứng triển khai đến 2026-10-13
 
-- Nhánh `feat/p0-voucher-audit-security`; 100/200.0–200.9 đã đạt. CSV 200.10 còn mở; 104/200.11 chờ đủ P1 theo yêu cầu user.
-- Backend cuối đợt: `cmd /c mvnw.cmd clean verify` — 49 unit + 147 integration + 22 concurrency, 0 lỗi/skip. Frontend `npm run lint && npm run typecheck && npm test && npm run build` — 73 test đạt; Vitest giới hạn 2 workers. Vite còn warning bundle >500 kB và 8 lint warning cũ.
+- Nhánh `feat/p0-voucher-audit-security`; 100/200.0–200.10 đã đạt. 104/200.11 chờ nghiệm thu tổng thể; chưa đánh dấu umbrella LAK-200.
+- Backend cuối đợt CSV: `cmd /c mvnw.cmd clean verify` — 55 unit + 163 integration + 22 concurrency, 0 lỗi/skip. Sau chỉnh sửa cuối, `cmd /c mvnw.cmd "-Dtest=GlobalApiExceptionHandlerTests,ArchitectureTests" test` — 15 test đạt, exit 0. Frontend `npm run lint && npm run typecheck && npm test && npm run build` — 82 test đạt, exit 0; Vitest giới hạn 2 workers. Vite còn warning bundle >500 kB và 8 lint warning cũ.
 - Browser QA desktop/mobile chưa chạy được vì phiên này không có browser điều khiển khả dụng; kiểm tra này vẫn nằm trong 200.11.
 - RED/GREEN: audit immutability/context, preview scope/quota, terminal restoration/concurrency, production unsafe config/secret leakage, byte upload và client backend transport đã được tái hiện trước sửa.
 - 4 lỗi baseline do fixture dùng chung được sửa bằng listener dọn container test; scheduler tắt ở profile test, job được gọi rõ trong test để tránh race.

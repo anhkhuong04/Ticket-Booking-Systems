@@ -817,6 +817,8 @@ Không giả định seat state.
 
 # C06 — Checkout
 
+Voucher nhập/preview ở C05 khi đang giữ ghế, trước POST checkout, theo source hiện tại. C06 và C09 chỉ đọc voucher/tổng tiền snapshot booking; không đổi mã trên booking đã tạo. Preview không giữ quota; nếu checkout mất quota, hiển thị lỗi tại input và giữ countdown. Khi checkout chưa chắc chắn, retry cùng key/payload, không cho đổi mã. Thiết kế backend/quota tại `docs/BE/design-systems.md` §9.7.
+
 ## Objective
 
 Người dùng xác minh booking và khởi tạo thanh toán an toàn.
@@ -1450,6 +1452,8 @@ Các action thủ công cần confirmation và audit expectation.
 
 # A10 — Voucher Management
 
+SUPER_ADMIN only. Form có FIXED/PERCENT, minimum/cap, window UTC hiển thị giờ Việt Nam, quota tổng/user và tập phim/rạp. Code bất biến; điều kiện khóa sau lượt redemption đầu, usage_count chỉ đọc. Conflict version yêu cầu tải lại, ACTIVE/INACTIVE theo server; hết hạn là nhãn thời gian, không state DB mới. Table/filter/pagination theo URL; form/confirmation hỗ trợ focus, keyboard, mobile, loading/error/retry và copy Việt/Anh.
+
 Hiển thị:
 
 - code;
@@ -1477,6 +1481,12 @@ Lock/unlock phải có confirmation.
 ---
 
 # A12 — Reports
+
+Breakdown DAY/MOVIE/CINEMA/SHOWTIME và bảng voucher riêng; filter date/cinema/movie/group trên URL, scope do backend cấp. KPI dùng totals toàn filter, không cộng một trang. CSV toàn filter trong giới hạn server, hiện busy/cancel/retry, không lưu file JSON lỗi. Nhãn phân biệt paidAt/refundedAt/startAt và redeemedAt/restoredAt; occupancy không áp cho voucher, net âm là hợp lệ.
+
+### Audit — `/admin/audit` (màn P1 bổ sung)
+
+Bảng chỉ đọc với time/cinema/action/actor/entity/requestId filter và pagination; detail drawer hiển thị metadata allowlist. Manager chỉ CINEMA trong scope, global/unknown chỉ SA. Có loading/empty/error/retry, keyboard/focus/mobile; link entity và CSV áp cùng quyền, không hiển thị PII hoặc token.
 
 Reports là màn phân tích chi tiết và breakdown; Admin Dashboard chỉ là snapshot vận hành và lối tắt drill-down. Hai màn phải dùng cùng định nghĩa metric, timezone và cinema scope.
 

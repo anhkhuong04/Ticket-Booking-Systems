@@ -358,12 +358,23 @@ VALID → CANCELLED
 
 ### 9.7. Voucher
 
+#### Mở rộng voucher — contract chốt ngày 2026-10-13
+
+- Một mã cho mỗi booking; `FIXED` hoặc `PERCENT`. Phạm vi có tập phim/tập rạp: tập rỗng không giới hạn, OR trong tập và AND giữa hai tập. Backend xây context từ suất/hold và giá server; không nhận subtotal/movie/cinema từ khách để quyết định giảm giá.
+- Thời hạn `[starts_at, ends_at)`, giảm trên toàn subtotal, phần trăm làm tròn xuống VND và bị giới hạn bởi max discount/subtotal. Giảm giá bằng 0 hoặc làm tổng tiền bằng 0 bị từ chối (`VOUCHER_DISCOUNT_INVALID`, `VOUCHER_ZERO_TOTAL_UNSUPPORTED`); chưa có luồng vé miễn phí. Booking cũ giữ snapshot.
+- Quota tiêu thụ atomic khi checkout. Preview không tạo booking/redemption, không giữ quota và không gia hạn hold; checkout luôn tái kiểm tra.
+- Quota khôi phục tối đa một lần, cả tổng/user, khi refund được chấp nhận hoặc booking chưa thanh toán hết hạn/hủy suất. Chỉ khôi phục nếu mã còn hạn tại mốc hiệu lực: thời điểm yêu cầu refund, hard deadline khi expiry, hoặc cancelledAt khi rạp hủy. Job chậm không đổi mốc này. Vẫn giữ redemption/restored_at và reason để truy vết; payment trễ không tiêu thụ/khôi phục lần nữa và không phát vé.
+- Chỉ SUPER_ADMIN quản trị mã. Code bất biến; sau redemption đầu tiên discount/scope/window/minimum/per-user limit bất biến, chỉ đổi ACTIVE/INACTIVE hoặc tăng quota (kể cả bỏ giới hạn); không xóa vật lý. Update khóa cùng row với redeem và kiểm tra version, stale version trả 409. Không nhận usageCount từ request.
+- Migration tiến tới bổ sung `version`, `voucher_movies`, `voucher_cinemas` và `restoration_reason`; mã cũ có scope rỗng và hành vi giảm giá không đổi, ngoại trừ chặn tổng bằng 0.
+
 | Entity | Trường chính | Ràng buộc |
 |---|---|---|
 | `vouchers` | `id`, `code`, `discount_type`, `discount_value`, `min_order_amount`, `max_discount_amount`, `starts_at`, `ends_at`, `usage_limit`, `usage_count`, `per_user_limit`, `status` | Code unique; quota không âm và không vượt `usage_limit` |
 | `voucher_redemptions` | `id`, `voucher_id`, `user_id`, `booking_id`, `discount_amount`, `redeemed_at` | Một redemption cho mỗi booking |
 
 ### 9.8. Vé và vận hành
+
+Audit mới dùng `scope_type` GLOBAL/CINEMA/UNKNOWN, cinema_id khi CINEMA và request_id hợp lệ. Log cũ UNKNOWN và không backfill từ entity hiện tại; global/unknown chỉ SUPER_ADMIN được tra cứu. CINEMA_MANAGER chỉ được đọc sự kiện đúng cinema assignment; list/detail/export cùng quyền. Ghi mutation cùng transaction, rollback thì audit rollback. Denial và cancellation-request là sự kiện yêu cầu độc lập, có thể tồn tại dù mutation không thành công. Metadata chỉ field an toàn theo allowlist; không snapshot DTO, PII hoặc token. Trigger chặn UPDATE/DELETE; production runtime phải khác migration/schema owner và không có quyền tắt trigger. Truncate/dọn schema chỉ dành cho chủ database test, không phải API vận hành.
 
 | Entity | Trường chính | Ràng buộc |
 |---|---|---|

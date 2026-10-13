@@ -2,7 +2,7 @@
 
 > Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đây là kế hoạch; chưa triển khai tính năng hoặc chạy lại test ứng dụng trong lần cập nhật này. `[x]` giữ trạng thái lịch sử, có đối chiếu source; không thay cho nghiệm thu release.
+> Đang triển khai P0 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13; chỉ phần phụ thuộc backend tối thiểu. LAK-104/200.11 chờ đủ P1. `[x]` không thay cho nghiệm thu release.
 
 ## Quy ước và ràng buộc
 
@@ -45,7 +45,7 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 - [ ] **LAK-200 — Hoàn thành các task 200.0–200.11 và đạt nghiệm thu bên dưới.**
 
-> Khi triển khai, đọc plan và docs đã chốt, dùng `superpowers:executing-plans` để thực hiện theo task. Chưa bắt đầu implementation trong yêu cầu hiện tại.
+> Thực hiện bằng `superpowers:executing-plans` và TDD. User đã chọn P0 + phụ thuộc backend tối thiểu, nhánh riêng tại thư mục hiện tại; các đề xuất quota/quyền/tổng tiền 0 được đưa vào canonical spec trước code.
 
 **Goal:** Admin vận hành voucher an toàn, truy vết thay đổi và phân tích/xuất số liệu đúng payment/refund, đúng phạm vi rạp.
 
@@ -94,11 +94,11 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - Báo cáo voucher: `paidBookings`, `paidSeats`, `discountGranted` theo payment SUCCESS.paid_at và discount snapshot; revenue/refund theo sự kiện riêng như trên. `redemptions`/`restorations` theo redeemed_at/restored_at là lịch sử quota, phải ghi rõ mốc riêng; không trộn usage_count hiện tại thành số thanh toán trong kỳ hoặc gọi chỉ số này là ROI.
 - CSV: `/api/admin/reports/export` với report=BREAKDOWN|VOUCHERS và `/api/admin/audit-logs/export`; cùng filter/quyền/metric với màn tương ứng, xuất toàn bộ kết quả trong giới hạn, không chỉ trang UI. UTF-8/BOM, quoting CR/LF/quote đúng, vô hiệu công thức ở ô text bắt đầu bằng `= + - @`/control prefix; tiền số nguyên, giữ số âm hợp lệ. Không xuất PII, raw metadata, token/QR.
 
-### LAK-200.0 — Chốt spec và contract (P0, làm trước)
+### LAK-200.0 — Chốt spec và contract (P0, hoàn tất)
 
-- [ ] Cập nhật `docs/BE/design-systems.md`, `backend-architecture.md`, `api-conventions.md`; bổ sung scope voucher/audit/read port, error và metric. Bổ sung C09/A10/A12 và màn audit mới `/admin/audit` vào `docs/FE/ui-ux.md`, `wireframes.md`.
-- [ ] Chốt 5 quyết định ở trên, input/version/status/response, rate limit preview/export và policy quota. Kế hoạch không tự thay source of truth.
-- [ ] Đối chiếu contract với fixtures/tests hiện có; review spec trước code; commit `docs: define voucher audit and reporting contracts`.
+- [x] Cập nhật canonical docs backend/UI/wireframe cho scope, quota, preview, audit và reporting. Sửa tham chiếu: C06 là Checkout, C09 là Booking Detail; input voucher ở C05 như source.
+- [x] Chốt 5 quyết định theo plan: terminal quota restoration, chặn total=0, SA quản trị/immutable rules sau redemption, audit UNKNOWN lịch sử, giới hạn list/export. Preview 20/phút; export 5/phút.
+- [x] Đối chiếu fixtures/source, review spec và `git diff --check`; commit `docs: define voucher audit and reporting contracts`.
 - **Đầu ra:** spec rõ, không còn lựa chọn business rule chưa duyệt; kế hoạch task phía sau đồng bộ với spec.
 
 ### LAK-200.1 — Audit có scope, tracing và append-only (P0)

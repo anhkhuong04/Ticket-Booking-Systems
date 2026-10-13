@@ -741,6 +741,8 @@ Banner nhỏ, không blocking:
 
 # 11. C06 — Checkout
 
+Contract cập nhật 2026-10-13: input voucher trong minh họa dưới đây chuyển vào C05 trước tạo booking; C06 hiển thị mã/giảm giá snapshot chỉ đọc. Áp dụng/xóa mã ở C05 gọi preview server, không giữ quota, không reset countdown. Sau timeout checkout giữ key/payload để retry. Tham khảo flow tại UI/UX C05–C06.
+
 ## 11.1. Desktop
 
 ```text
@@ -1733,6 +1735,8 @@ Manual action phải confirmation + audit expectation.
 
 # 33. A10 — Voucher Management
 
+SA-only: bảng như dưới, form drawer thêm phim/rạp/window/quota/version; field điều kiện đã dùng chỉ đọc. Status action cần confirmation; conflict version yêu cầu reload. Mobile filter drawer, table scroll và form một cột.
+
 ```text
 ┌──────────────────┬─────────────────────────────────────────────────────────┐
 │ Sidebar          │ Voucher                              [+ Tạo voucher]   │
@@ -1775,6 +1779,8 @@ Lock user:
 ---
 
 # 35. A12 — Reports
+
+Thêm groupBy DAY/MOVIE/CINEMA/SHOWTIME, pagination và nút CSV cạnh filter. Tab Voucher dùng cùng khung, không occupancy; KPI luôn totals toàn filter. Màn Audit `/admin/audit` tái dùng bảng/filter + detail drawer: Time | Actor ID | Action | Entity | Cinema | Request ID; chỉ metadata an toàn và CSV cùng scope.
 
 ```text
 ┌──────────────────┬─────────────────────────────────────────────────────────┐

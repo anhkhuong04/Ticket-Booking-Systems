@@ -63,6 +63,14 @@ Mọi lỗi API dùng một envelope ổn định:
   dựng session. Browser CORS chỉ chấp nhận configured origins và credentials.
 - `POST /api/auth/forgot-password` luôn trả `204` để không tiết lộ email tồn tại. Reset token là
   opaque token một lần, có hạn, chỉ lưu hash và được gửi qua transactional outbox.
+## Voucher và audit/reporting mở rộng
+
+- Voucher admin (SUPER_ADMIN): GET/POST `/api/admin/vouchers`, GET/PUT `/api/admin/vouchers/{id}`, PUT `/api/admin/vouchers/{id}/status`. Write DTO gồm code/type/value/minimum/cap/window/quota/movieIds/cinemaIds/version, không usageCount. Status chỉ ACTIVE/INACTIVE; list `PageResponse`, size mặc định 20/max 100; sort allowlist. Code unique sau trim/uppercase. Conflict version 409 `VOUCHER_VERSION_CONFLICT`; sửa điều kiện mã đã dùng 422 `VOUCHER_RULES_IMMUTABLE`.
+- CUSTOMER POST `/api/bookings/voucher-preview` nhận `{holdId,voucherCode}`, trả `{voucherCode,subtotal,discountAmount,serviceFee,totalAmount,serverNow}`. Không reserve quota; giữ lỗi ownership/expiry của hold. Mã sai/scope/window/minimum 422 `VOUCHER_NOT_APPLICABLE`; quota theo lỗi hiện có. Rate limit preview 20/phút/actor, export 5/phút/actor; Redis unavailable trả 503 thay vì bỏ kiểm tra.
+- Audit list/detail dự kiến ở `/api/admin/audit-logs[/{id}]`, filter UTC `[from,to)` tối đa 31 ngày, cinema/action/actor/entity/requestId, `(createdAt DESC,id DESC)` và page/size như trên. Scope backend, không dùng actor filter để cấp quyền; UNKNOWN/GLOBAL chỉ SUPER_ADMIN, CINEMA theo assignment.
+- Reports P1 dự kiến: `/api/admin/reports/breakdown` group DAY/MOVIE/CINEMA/SHOWTIME, `/api/admin/reports/vouchers`; from/to là ngày Việt Nam bao gồm hai đầu, tối đa 366 ngày, optional cinema/movie/voucher filter. Giữ summary API hiện hữu. Totals/asOf và page cùng snapshot; net = SUCCESS theo paidAt trừ REFUNDED theo refundedAt, cho phép net âm. Booking/ghế là bán gộp; occupancy theo giờ bắt đầu suất. Voucher discountPaid theo payment SUCCESS và discount snapshot; redemption/restoration dùng mốc riêng, không gọi ROI.
+- CSV P1 dự kiến `/api/admin/reports/export?report=BREAKDOWN|VOUCHERS` và `/api/admin/audit-logs/export`: toàn filter, tối đa 10.000 dòng, quá giới hạn 422 `EXPORT_LIMIT_EXCEEDED` trước download. UTF-8 BOM/escaping đúng, text formula được vô hiệu, tiền âm giữ kiểu số; không raw metadata/PII. Audit xuất thành công nghĩa là server tạo dữ liệu xong, không chứng minh browser đã nhận.
+
 ## Home banners
 
 | Method | Path | Quyền | Mục đích |

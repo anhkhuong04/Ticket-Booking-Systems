@@ -66,6 +66,24 @@ Mọi lỗi API dùng một envelope ổn định:
 ## Voucher và audit/reporting mở rộng
 
 - Voucher admin (SUPER_ADMIN): GET/POST `/api/admin/vouchers`, GET/PUT `/api/admin/vouchers/{id}`, PUT `/api/admin/vouchers/{id}/status`. Write DTO gồm code/type/value/minimum/cap/window/quota/movieIds/cinemaIds/version, không usageCount. Status chỉ ACTIVE/INACTIVE; list `PageResponse`, size mặc định 20/max 100; sort allowlist. Code unique sau trim/uppercase. Conflict version 409 `VOUCHER_VERSION_CONFLICT`; sửa điều kiện mã đã dùng 422 `VOUCHER_RULES_IMMUTABLE`.
+
+### Voucher administration API
+
+Every route below requires `SUPER_ADMIN`; missing authentication returns 401 and another role returns 403. Identifiers are UUIDs, money is integer VND, and timestamps are ISO-8601 UTC instants.
+
+| Method | Route | Request | Response |
+|---|---|---|---|
+| `GET` | `/api/admin/vouchers` | Query filters below | `PageResponse<VoucherAdminView>` |
+| `GET` | `/api/admin/vouchers/{id}` | — | `VoucherAdminView` |
+| `POST` | `/api/admin/vouchers` | `VoucherWriteRequest` | `VoucherAdminView` |
+| `PUT` | `/api/admin/vouchers/{id}` | `VoucherWriteRequest` | `VoucherAdminView` |
+| `PUT` | `/api/admin/vouchers/{id}/status` | `{ "version": 0, "status": "INACTIVE" }` | `VoucherAdminView` |
+
+`VoucherWriteRequest` has `code`, `discountType` (`FIXED` or `PERCENT`), `discountValue`, `minOrderAmount`, nullable `maxDiscountAmount`, nullable `startsAt`/`endsAt`, nullable `usageLimit`/`perUserLimit`, `status` (`ACTIVE` or `INACTIVE`), `movieIds`, `cinemaIds`, and `version`. A null limit means unlimited; an empty scope array means all movies or cinemas. Each scope array accepts at most 50 distinct IDs. `version` is 0 or omitted on creation and required on update. `VoucherAdminView` adds server-owned `id`, `usageCount`, `hasRedemptions`, `createdAt`, and `updatedAt`; clients cannot set usage count. `code` is trimmed and uppercased at creation and remains immutable. A percentage is 1–100; fixed amount is positive, minimum is nonnegative, percentage cap is positive or null, quotas are positive or null, and `endsAt` must follow `startsAt` when both are set.
+
+After any redemption, including a restored one, only status and an increased or unlimited total quota can change. An unlimited quota cannot become finite. Update and status requests lock the voucher row shared with checkout, then compare `version`; redemption and restoration also increment it. The server returns `409 VOUCHER_VERSION_CONFLICT` for a stale version, `409 VOUCHER_CODE_EXISTS` for duplicate normalized code, `422 VOUCHER_CODE_IMMUTABLE` for a changed code, `422 VOUCHER_RULES_IMMUTABLE` for used rule changes, `422 VOUCHER_QUOTA_INVALID` for a reduced quota, `422 INVALID_VOUCHER_SCOPE` for unknown scope IDs, and `404 VOUCHER_NOT_FOUND` for an unknown ID. Invalid request shape uses 400; invalid business values use `422 INVALID_VOUCHER`.
+
+List filters: `q` is case-insensitive literal substring of normalized code (including `%` and `_` as literal characters); `status` is optional. `from` and `to` are optional inclusive `Asia/Ho_Chi_Minh` calendar dates. A voucher overlaps the requested range when its unbounded or `[startsAt,endsAt)` validity window intersects `[from 00:00,to + 1 day 00:00)` in Vietnam time. `page` starts at 0; `size` defaults to 20 and cannot exceed 100. `sort` defaults to `createdAt,desc`; allowed fields are `code`, `startsAt`, `endsAt`, `usageCount`, and `createdAt`, each with `asc` or `desc`. Equal values use `id ASC` for stable ordering. Pagination returns `content`, `page`, `size`, `totalElements`, `totalPages` from one database read snapshot.
 - CUSTOMER POST `/api/bookings/voucher-preview` nhận `{holdId,voucherCode}`, trả `{voucherCode,subtotal,discountAmount,serviceFee,totalAmount,serverNow}`. Không reserve quota; giữ lỗi ownership/expiry của hold. Mã sai/scope/window/minimum 422 `VOUCHER_NOT_APPLICABLE`; quota theo lỗi hiện có. Rate limit preview 20/phút/actor, export 5/phút/actor; Redis unavailable trả 503 thay vì bỏ kiểm tra.
 - Audit list/detail dự kiến ở `/api/admin/audit-logs[/{id}]`, filter UTC `[from,to)` tối đa 31 ngày, cinema/action/actor/entity/requestId, `(createdAt DESC,id DESC)` và page/size như trên. Scope backend, không dùng actor filter để cấp quyền; UNKNOWN/GLOBAL chỉ SUPER_ADMIN, CINEMA theo assignment.
 - Reports P1 dự kiến: `/api/admin/reports/breakdown` group DAY/MOVIE/CINEMA/SHOWTIME, `/api/admin/reports/vouchers`; from/to là ngày Việt Nam bao gồm hai đầu, tối đa 366 ngày, optional cinema/movie/voucher filter. Giữ summary API hiện hữu. Totals/asOf và page cùng snapshot; net = SUCCESS theo paidAt trừ REFUNDED theo refundedAt, cho phép net âm. Booking/ghế là bán gộp; occupancy theo giờ bắt đầu suất. Voucher discountPaid theo payment SUCCESS và discount snapshot; redemption/restoration dùng mốc riêng, không gọi ROI.

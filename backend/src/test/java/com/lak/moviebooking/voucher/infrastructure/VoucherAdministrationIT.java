@@ -88,6 +88,9 @@ class VoucherAdministrationIT extends SeatHoldManagementIT {
         UUID cinema=jdbc.queryForObject("SELECT a.cinema_id FROM auditoriums a JOIN showtimes s ON s.auditorium_id=a.id WHERE s.id=?",UUID.class,f.showtimeId());
         var body=command("EDIT"); body.put("movieIds",List.of(movie)); body.put("cinemaIds",List.of(cinema)); body.put("discountValue",20000);
         update(token,id,body).andExpect(status().isOk()).andExpect(jsonPath("version").value(1)).andExpect(jsonPath("movieIds[0]").value(movie.toString()));
+        assertThat(jdbc.queryForObject("SELECT metadata->>'beforeDiscountValue' FROM audit_logs WHERE action='VOUCHER_UPDATED'",String.class)).isEqualTo("10000");
+        assertThat(jdbc.queryForObject("SELECT metadata->>'afterDiscountValue' FROM audit_logs WHERE action='VOUCHER_UPDATED'",String.class)).isEqualTo("20000");
+        assertThat(jdbc.queryForObject("SELECT metadata->>'afterMovieIds' FROM audit_logs WHERE action='VOUCHER_UPDATED'",String.class)).contains(movie.toString());
         update(token,id,body).andExpect(status().isConflict()).andExpect(jsonPath("code").value("VOUCHER_VERSION_CONFLICT"));
         body.put("version",1); body.put("code","CHANGED");
         update(token,id,body).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("code").value("VOUCHER_CODE_IMMUTABLE"));

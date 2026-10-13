@@ -105,3 +105,5 @@ SUPER_ADMIN gửi multipart field `file` tới `POST /api/admin/media/uploads`, 
 | `PUT` | `/api/admin/banners/order` | `SUPER_ADMIN` | Đổi thứ tự toàn bộ banner đang quản lý |
 
 Payload tạo/sửa: `movieId` (UUID hoặc `null` với banner ảnh độc lập), `imageUrl`, `altText` (bắt buộc khi không gắn phim, tối đa 255 ký tự), `mediaType` (`IMAGE`/`VIDEO`), `status` (`DRAFT`/`PUBLISHED`), `sortOrder`, `startsAt`, `endsAt`, `version`. Video luôn cần `movieId`; ảnh không gắn phim không có URL dẫn. Thời gian theo ISO 8601 UTC; `null` nghĩa là không giới hạn. API đổi thứ tự nhận `{ "orderedIds": ["uuid", "..."] }` và yêu cầu đủ mỗi banner chưa lưu trữ đúng một lần. Lỗi nghiệp vụ dùng `BANNER_INVALID`, `BANNER_IMAGE_INVALID`, `BANNER_MOVIE_INVALID`, `BANNER_TRAILER_REQUIRED`, `BANNER_TRAILER_INVALID`, `BANNER_ORDER_INVALID`; ghi đè phiên bản trả `BANNER_VERSION_CONFLICT` (409).
+
+Voucher updates audit only changed safe rule fields using explicit before/after metadata keys (discount, minimum/cap, quota, window and scope IDs), with GLOBAL scope in the mutation transaction. Detail/list reads use a consistent database snapshot for version/rules/scope.

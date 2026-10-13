@@ -94,7 +94,7 @@ class JdbcVoucherAdministration implements VoucherAdministration {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public VoucherAdminView find(UUID id) {
         return load(id, false);
     }
@@ -157,11 +157,10 @@ class JdbcVoucherAdministration implements VoucherAdministration {
                 command.maxDiscountAmount(), atUtc(command.startsAt()), atUtc(command.endsAt()),
                 command.usageLimit(), command.perUserLimit(), command.status(), now(), id);
         if (!used) replaceScopes(id, command);
+        VoucherAdminView after = load(id, false);
         audit.record(new AuditRecord(actorId, "VOUCHER_UPDATED", "voucher", id,
-                AuditRecord.Scope.GLOBAL, null, null,
-                Map.of("beforeStatus", before.status(), "afterStatus", command.status(),
-                        "version", Long.toString(before.version() + 1))));
-        return load(id, false);
+                AuditRecord.Scope.GLOBAL, null, null, changes(before, after)));
+        return after;
     }
 
     @Override
@@ -246,6 +245,30 @@ class JdbcVoucherAdministration implements VoucherAdministration {
     private void requireVersion(VoucherAdminView row, long version) {
         if (row.version() != version) {
             throw ApplicationException.conflict("VOUCHER_VERSION_CONFLICT", "Voucher has changed; reload before saving");
+        }
+    }
+
+    private Map<String, String> changes(VoucherAdminView before, VoucherAdminView after) {
+        Map<String, String> fields = new java.util.LinkedHashMap<>();
+        fields.put("version", Long.toString(after.version()));
+        change(fields, "Status", before.status(), after.status());
+        change(fields, "DiscountType", before.discountType(), after.discountType());
+        change(fields, "DiscountValue", before.discountValue(), after.discountValue());
+        change(fields, "MinOrderAmount", before.minOrderAmount(), after.minOrderAmount());
+        change(fields, "MaxDiscountAmount", before.maxDiscountAmount(), after.maxDiscountAmount());
+        change(fields, "UsageLimit", before.usageLimit(), after.usageLimit());
+        change(fields, "PerUserLimit", before.perUserLimit(), after.perUserLimit());
+        change(fields, "StartsAt", before.startsAt(), after.startsAt());
+        change(fields, "EndsAt", before.endsAt(), after.endsAt());
+        change(fields, "MovieIds", before.movieIds(), after.movieIds());
+        change(fields, "CinemaIds", before.cinemaIds(), after.cinemaIds());
+        return fields;
+    }
+
+    private void change(Map<String, String> fields, String name, Object before, Object after) {
+        if (!java.util.Objects.equals(before, after)) {
+            fields.put("before" + name, String.valueOf(before));
+            fields.put("after" + name, String.valueOf(after));
         }
     }
 

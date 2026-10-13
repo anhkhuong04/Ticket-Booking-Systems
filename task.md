@@ -110,13 +110,13 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [x] Dùng serializer JSON của stack thay nối chuỗi. Audit mutation cùng transaction; audit request/denial độc lập chỉ ở flow đã quy định, không biến mọi audit thành REQUIRES_NEW. Không ghi snapshot DTO/payload hoặc PII tự do.
 - [x] Chạy test audit + migration + ArchitectureTests; commit `feat: add scoped immutable audit records`.
 
-### LAK-200.2 — Quản trị voucher backend (P1, mới có schema phụ thuộc P0)
+### LAK-200.2 — Quản trị voucher backend (P1, hoàn tất)
 
-- **Phụ thuộc:** 200.0, 200.1. **Files:** thêm `voucher/application/VoucherAdministration.java`, `VoucherWriteCommand.java`, `VoucherAdminView.java`, `VoucherSearchCriteria.java`; `voucher/api/VoucherAdministrationController.java`, `voucher/infrastructure/JdbcVoucherAdministration.java`; migration `V25__extend_voucher_administration.sql` thêm version và bảng `voucher_movies`/`voucher_cinemas` có FK/composite PK.
-- **Interface:** `search(criteria): PageResponse<VoucherAdminView>`, `find(id)`, `create(actorId,command)`, `update(actorId,id,command)`, `setStatus(actorId,id,version,status)`; DTO gồm điều kiện/quota/version, count do server trả.
-- [ ] Viết `voucher/infrastructure/VoucherAdministrationIT.java`: code trim/uppercase/unique; percent 1–100; window/cap/quota; SA-only; stale version=409; sửa đồng thời checkout; không sửa snapshot/lượt dùng.
-- [ ] Implement API ở trên, ACTIVE/INACTIVE như schema hiện hữu; không thêm DRAFT/EXPIRED state DB. Update khóa cùng row với redemption rồi kiểm tra version/chính sách đã dùng; không giảm quota thấp hơn usage_count; audit before/after allowlist, GLOBAL.
-- [ ] Test migration nâng cấp voucher/redemption cũ và schema rỗng; test CRUD/security/ArchUnit; commit `feat: add voucher administration APIs`.
+- **Phụ thuộc:** 200.0, 200.1. **Files:** thêm `voucher/application/VoucherAdministration.java`, `VoucherWriteCommand.java`, `VoucherAdminView.java`, `VoucherSearchCriteria.java`; `voucher/api/VoucherAdministrationController.java`, `voucher/infrastructure/JdbcVoucherAdministration.java`; schema V25 `extend_voucher_scope.sql` đã có version và bảng `voucher_movies`/`voucher_cinemas` có FK/composite PK; không tạo migration trùng.
+- **Interface:** `search(criteria): VoucherSearchResult (controller trả PageResponse<VoucherAdminView>)`, `find(id)`, `create(actorId,command)`, `update(actorId,id,command)`, `setStatus(actorId,id,version,status)`; DTO gồm điều kiện/quota/version, count do server trả.
+- [x] Viết `voucher/infrastructure/VoucherAdministrationIT.java`: code trim/uppercase/unique; percent 1–100; window/cap/quota; SA-only; stale version=409; sửa đồng thời checkout; không sửa snapshot/lượt dùng.
+- [x] Implement API ở trên, ACTIVE/INACTIVE như schema hiện hữu; không thêm DRAFT/EXPIRED state DB. Update khóa cùng row với redemption rồi kiểm tra version/chính sách đã dùng; không giảm quota thấp hơn usage_count; audit before/after allowlist, GLOBAL.
+- [x] Test migration nâng cấp voucher/redemption cũ và schema rỗng; test CRUD/security/ArchUnit; commit `feat: add voucher administration APIs`.
 
 ### LAK-200.3 — Màn quản trị voucher A10 (P1)
 

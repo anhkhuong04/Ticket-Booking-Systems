@@ -11,7 +11,12 @@ public record AuditRecord(UUID actorId, String action, String entityType, UUID e
             "status", "beforeStatus", "afterStatus", "cinemaId", "seatCount", "scope", "profileId",
             "workflow", "bookingId", "bookingCode", "count", "contentType", "sizeBytes", "path", "requiredAuthority",
             "version", "discountType", "discountValue", "discountAmount", "minOrderAmount", "maxDiscountAmount",
-            "usageLimit", "perUserLimit", "startsAt", "endsAt", "movieIds", "cinemaIds", "restorationReason");
+            "usageLimit", "perUserLimit", "startsAt", "endsAt", "movieIds", "cinemaIds", "restorationReason",
+            "beforeDiscountType", "afterDiscountType", "beforeDiscountValue", "afterDiscountValue",
+            "beforeMinOrderAmount", "afterMinOrderAmount", "beforeMaxDiscountAmount", "afterMaxDiscountAmount",
+            "beforeUsageLimit", "afterUsageLimit", "beforePerUserLimit", "afterPerUserLimit",
+            "beforeStartsAt", "afterStartsAt", "beforeEndsAt", "afterEndsAt",
+            "beforeMovieIds", "afterMovieIds", "beforeCinemaIds", "afterCinemaIds");
     public AuditRecord {
         if (action == null || !action.matches("[A-Z][A-Z0-9_]{0,119}")
                 || entityType == null || !entityType.matches("[a-z][a-z0-9_]{0,119}")

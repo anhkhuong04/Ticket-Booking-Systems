@@ -145,10 +145,10 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 - **Phụ thuộc:** 200.0, 200.4; policy phải được chốt trước task. **Files:** sửa `VoucherRedemption.java`, `JdbcVoucherRedemption.java`, `booking/application/BookingPaymentAccess.java`, `booking/infrastructure/JdbcBookingCheckout.java`, `payment/infrastructure/JdbcPaymentManagement.java`, `refund/infrastructure/JdbcRefundManagement.java`; migration mới thêm reason cho restoration nếu policy mở rộng được duyệt.
 - **Interface:** mở rộng `restoreForRefund(bookingId,at)` bằng `releaseForTerminalBooking(bookingId,terminalAt,reason)` nếu duyệt expiry restoration; booking orchestration gọi voucher, payment không ghi bảng voucher trực tiếp. Giữ restored_at và lịch sử redemption để tương thích.
-- [ ] Viết `voucher/infrastructure/VoucherLifecycleConcurrencyIT.java`: expiry/refund/hủy suất đồng thời chỉ giảm quota một lần; replay không âm, tổng/user count đồng nhất, hết hạn mã không restore, payment trễ không phát vé/restore lần hai, audit/transaction rollback.
-- [ ] Thống nhất lock order voucher → redemption trong mọi đường khôi phục (checkout vốn khóa voucher), ngoài payment/booking/ticket/seat locks; test race với checkout/update và giới hạn timeout để phát hiện deadlock.
-- [ ] Nếu chọn giữ baseline, giữ hành vi quota và bổ sung docs/test cho booking unpaid/late-payment; nếu duyệt mở rộng, thêm terminal release theo application contract trong transaction và snapshot thời điểm đã chốt. Không thêm state machine/free-ticket flow.
-- [ ] Chạy concurrency + BookingCheckoutIT/PaymentWorkflowIT/RefundWorkflowIT; commit `fix: enforce voucher quota lifecycle`.
+- [x] Viết `voucher/infrastructure/VoucherLifecycleConcurrencyIT.java`: expiry/refund/hủy suất đồng thời chỉ giảm quota một lần; replay không âm, tổng/user count đồng nhất, hết hạn mã không restore, payment trễ không phát vé/restore lần hai, audit/transaction rollback.
+- [x] Thống nhất lock order voucher → redemption trong mọi đường khôi phục (checkout vốn khóa voucher), ngoài payment/booking/ticket/seat locks; test race với checkout/update và giới hạn timeout để phát hiện deadlock.
+- [x] Nếu chọn giữ baseline, giữ hành vi quota và bổ sung docs/test cho booking unpaid/late-payment; nếu duyệt mở rộng, thêm terminal release theo application contract trong transaction và snapshot thời điểm đã chốt. Không thêm state machine/free-ticket flow.
+- [x] Chạy concurrency + BookingCheckoutIT/PaymentWorkflowIT/RefundWorkflowIT; commit `fix: enforce voucher quota lifecycle`.
 
 ### LAK-200.7 — Tra cứu audit backend và màn admin (P1)
 

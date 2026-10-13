@@ -5,6 +5,10 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.Map;
+import com.lak.moviebooking.audit.application.AuditLogWriter;
+import com.lak.moviebooking.audit.application.AuditRecord;
+import com.lak.moviebooking.voucher.application.VoucherRestorationReason;
 
 import com.lak.moviebooking.common.application.error.ApplicationException;
 import com.lak.moviebooking.voucher.application.AppliedVoucher;
@@ -24,10 +28,12 @@ class JdbcVoucherRedemption implements VoucherRedemption, VoucherPreview {
     private static final String ACTIVE = "ACTIVE";
     private final JdbcTemplate jdbcTemplate;
     private final Clock clock;
+    private final AuditLogWriter audit;
 
-    JdbcVoucherRedemption(JdbcTemplate jdbcTemplate, Clock clock) {
+    JdbcVoucherRedemption(JdbcTemplate jdbcTemplate, Clock clock, AuditLogWriter audit) {
         this.jdbcTemplate = jdbcTemplate;
         this.clock = clock;
+        this.audit = audit;
     }
 
     @Override
@@ -39,9 +45,12 @@ class JdbcVoucherRedemption implements VoucherRedemption, VoucherPreview {
         long discount = evaluate(voucher,command.userId(),command.context(),now);
         incrementUsage(voucher, now);
         jdbcTemplate.update("""
-                INSERT INTO voucher_redemptions (id,voucher_id,booking_id,user_id,discount_amount,redeemed_at)
-                VALUES (?,?,?,?,?,?)
-                """, UUID.randomUUID(), voucher.id(), command.bookingId(), command.userId(), discount, atUtc(now));
+                INSERT INTO voucher_redemptions (id,voucher_id,booking_id,user_id,discount_amount,redeemed_at,cinema_id)
+                VALUES (?,?,?,?,?,?,?)
+                """, UUID.randomUUID(), voucher.id(), command.bookingId(), command.userId(), discount, atUtc(now),command.context().cinemaId());
+        audit.record(new AuditRecord(command.userId(),"VOUCHER_REDEEMED","voucher",voucher.id(),
+                AuditRecord.Scope.CINEMA,command.context().cinemaId(),null,
+                Map.of("bookingId",command.bookingId().toString(),"discountAmount",Long.toString(discount))));
         return new AppliedVoucher(voucher.id(), voucher.code(), discount);
     }
 
@@ -59,24 +68,40 @@ class JdbcVoucherRedemption implements VoucherRedemption, VoucherPreview {
     @Override
     @Transactional
     public void restoreForRefund(UUID bookingId, Instant now) {
+        releaseForTerminalBooking(bookingId,now,VoucherRestorationReason.REFUND_REQUESTED);
+    }
+
+    @Override
+    @Transactional
+    public void releaseForTerminalBooking(UUID bookingId, Instant terminalAt, VoucherRestorationReason reason) {
+        if(bookingId==null || terminalAt==null || reason==null) throw new IllegalArgumentException("Invalid voucher restoration");
+        // Checkout locks voucher first; every restore path must use the same order.
+        UUID voucherId=jdbcTemplate.query("SELECT voucher_id FROM voucher_redemptions WHERE booking_id=?",
+                (r,n)->r.getObject("voucher_id",UUID.class),bookingId).stream().findFirst().orElse(null);
+        if(voucherId==null) return;
+        VoucherRow voucher=jdbcTemplate.query("""
+                SELECT id,code,discount_type,discount_value,max_discount_amount,min_order_amount,usage_limit,usage_count,
+                       per_user_limit,starts_at,ends_at,status FROM vouchers WHERE id=? FOR UPDATE
+                """,this::mapVoucher,voucherId).stream().findFirst().orElseThrow();
         RedemptionRow redemption = jdbcTemplate.query("""
-                SELECT redemption.id,redemption.voucher_id,voucher.ends_at,redemption.restored_at
-                FROM voucher_redemptions redemption
-                JOIN vouchers voucher ON voucher.id=redemption.voucher_id
-                WHERE redemption.booking_id=? FOR UPDATE OF redemption,voucher
+                SELECT id,user_id,cinema_id,restored_at FROM voucher_redemptions WHERE booking_id=? FOR UPDATE
                 """, (resultSet, rowNumber) -> new RedemptionRow(
-                resultSet.getObject("id", UUID.class), resultSet.getObject("voucher_id", UUID.class),
-                nullableInstant(resultSet, "ends_at"), nullableInstant(resultSet, "restored_at")), bookingId)
+                resultSet.getObject("id", UUID.class), resultSet.getObject("user_id", UUID.class),
+                resultSet.getObject("cinema_id",UUID.class), nullableInstant(resultSet, "restored_at")), bookingId)
                 .stream().findFirst().orElse(null);
         if (redemption == null || redemption.restoredAt() != null
-                || (redemption.endsAt() != null && !now.isBefore(redemption.endsAt()))) return;
+                || (voucher.endsAt() != null && !terminalAt.isBefore(voucher.endsAt()))) return;
         int updated = jdbcTemplate.update("""
-                UPDATE vouchers SET usage_count=usage_count-1,updated_at=?
+                UPDATE vouchers SET usage_count=usage_count-1,version=version+1,updated_at=?
                 WHERE id=? AND usage_count > 0
-                """, atUtc(now), redemption.voucherId());
+                """, atUtc(clock.instant()), voucherId);
         if (updated != 1) throw new IllegalStateException("Voucher usage count cannot be restored");
-        jdbcTemplate.update("UPDATE voucher_redemptions SET restored_at=? WHERE id=? AND restored_at IS NULL",
-                atUtc(now), redemption.id());
+        jdbcTemplate.update("UPDATE voucher_redemptions SET restored_at=?,restoration_reason=? WHERE id=? AND restored_at IS NULL",
+                atUtc(terminalAt),reason.name(), redemption.id());
+        audit.record(new AuditRecord(reason==VoucherRestorationReason.REFUND_REQUESTED ? redemption.userId() : null,
+                "VOUCHER_QUOTA_RESTORED","voucher",voucherId,
+                redemption.cinemaId()==null ? AuditRecord.Scope.UNKNOWN : AuditRecord.Scope.CINEMA,
+                redemption.cinemaId(),null,Map.of("bookingId",bookingId.toString(),"restorationReason",reason.name())));
     }
 
     private VoucherRow lockByCode(String code) {
@@ -177,6 +202,6 @@ class JdbcVoucherRedemption implements VoucherRedemption, VoucherPreview {
             Instant startsAt, Instant endsAt, String status) {
     }
 
-    private record RedemptionRow(UUID id, UUID voucherId, Instant endsAt, Instant restoredAt) {
+    private record RedemptionRow(UUID id, UUID userId, UUID cinemaId, Instant restoredAt) {
     }
 }

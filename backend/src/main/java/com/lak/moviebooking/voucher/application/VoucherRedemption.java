@@ -8,4 +8,6 @@ public interface VoucherRedemption {
     AppliedVoucher redeem(VoucherRedemptionCommand command);
 
     void restoreForRefund(UUID bookingId, Instant now);
+
+    void releaseForTerminalBooking(UUID bookingId, Instant terminalAt, VoucherRestorationReason reason);
 }

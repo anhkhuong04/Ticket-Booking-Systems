@@ -35,6 +35,7 @@ import com.lak.moviebooking.reservation.application.SeatHoldManagement;
 import com.lak.moviebooking.showtime.application.ShowtimeSeatInventory;
 import com.lak.moviebooking.ticketing.application.TicketIssuer;
 import com.lak.moviebooking.voucher.application.VoucherRedemption;
+import com.lak.moviebooking.voucher.application.VoucherRestorationReason;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -148,12 +149,12 @@ class JdbcRefundManagement implements RefundManagement {
             PaymentBooking booking = bookingAccess.findForShowtimeCancellation(bookingId);
             if ("PENDING_PAYMENT".equals(booking.status())) {
                 seatInventory.releaseBooking(bookingId, now);
-                if (bookingAccess.expirePendingForShowtimeCancellation(bookingId, now)) continue;
+                if (bookingAccess.expirePendingForShowtimeCancellation(bookingId, cancelledAt)) continue;
                 booking = bookingAccess.findForShowtimeCancellation(bookingId);
             }
             if ("PAID".equals(booking.status())) {
                 ticketIssuer.cancelForRefund(bookingId);
-                voucherRedemption.restoreForRefund(bookingId, cancelledAt);
+                voucherRedemption.releaseForTerminalBooking(bookingId,cancelledAt,VoucherRestorationReason.SHOWTIME_CANCELLED);
                 requestShowtimeCancellationRefund(bookingId);
                 refundRequests++;
             }

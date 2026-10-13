@@ -29,6 +29,7 @@ import com.lak.moviebooking.showtime.application.ShowtimeSeatInventory;
 import com.lak.moviebooking.voucher.application.AppliedVoucher;
 import com.lak.moviebooking.voucher.application.VoucherRedemption;
 import com.lak.moviebooking.voucher.application.VoucherRedemptionCommand;
+import com.lak.moviebooking.voucher.application.VoucherRestorationReason;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -168,9 +169,15 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
     }
 
     @Override
+    @Transactional
     public void markExpired(UUID bookingId, Instant now) {
-        jdbcTemplate.update("UPDATE bookings SET status='EXPIRED',updated_at=? WHERE id=? AND status='PENDING_PAYMENT'",
+        int changed=jdbcTemplate.update("UPDATE bookings SET status='EXPIRED',updated_at=? WHERE id=? AND status='PENDING_PAYMENT'",
                 atUtc(now), bookingId);
+        if(changed==1) {
+            Instant deadline=jdbcTemplate.queryForObject("SELECT hard_deadline FROM bookings WHERE id=?",
+                    (r,n)->instant(r,"hard_deadline"),bookingId);
+            voucherRedemption.releaseForTerminalBooking(bookingId,deadline,VoucherRestorationReason.BOOKING_EXPIRED);
+        }
     }
 
     @Override
@@ -212,10 +219,13 @@ class JdbcBookingCheckout implements BookingCheckout, BookingPaymentAccess, Book
     }
 
     @Override
+    @Transactional
     public boolean expirePendingForShowtimeCancellation(UUID bookingId, Instant now) {
-        return jdbcTemplate.update("""
+        boolean changed=jdbcTemplate.update("""
                 UPDATE bookings SET status='EXPIRED',updated_at=? WHERE id=? AND status='PENDING_PAYMENT'
                 """, atUtc(now), bookingId) == 1;
+        if(changed) voucherRedemption.releaseForTerminalBooking(bookingId,now,VoucherRestorationReason.SHOWTIME_CANCELLED);
+        return changed;
     }
 
     private UUID claimIdempotency(UUID userId, BookingCheckoutCommand command, Instant now) {

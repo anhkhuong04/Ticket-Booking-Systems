@@ -29,7 +29,7 @@ Seed tạo danh mục và tài khoản để chạy luồng thực. Booking/paym
 1. Dùng `.env` theo `.env.example`, `DEMO_SEED_ENABLED=true`; chạy `.\scripts\dev.ps1 up`, rồi `.\scripts\dev.ps1 backend`.
 2. Local mặc định dùng password **`local-manager-demo-2026`**, có thể thay `DEMO_MANAGER_PASSWORD` trước lần chạy đầu. Biến này áp dụng cho cả 36 tài khoản demo; không đặt password thật vào Git. Yêu cầu 12 ký tự trở lên, tối đa 72 byte UTF-8.
 3. Admin: `admin@lak.example`; khách: `customer@lak.example`; manager: `manager.{provinceKey}@lak.example`, ví dụ `manager.ha-noi@lak.example`, `manager.ho-chi-minh@lak.example`. `provinceKey` nằm trong manifest 34 chi nhánh.
-4. Manager chỉ thấy/thao tác rạp được gán qua API hiện có. UI/API danh sách/chỉnh sửa hồ sơ nhân viên và Cinema Detail tổng hợp thuộc bước tiếp theo.
+4. Manager chỉ thấy/thao tác rạp được gán. Cinema Detail `/admin/cinemas/:id` có Tổng quan/Phòng & ghế/Nhân viên; hồ sơ không đăng nhập được tạo/sửa/đổi trạng thái theo scope và version. Tạo chi nhánh mới bởi SA phải kèm một manager; không đổi tài khoản khách hàng thành manager. Chi tiết tại contract LAK-211 trong `design-systems.md`.
 
 Generator chỉ chạy khi có profile `local`, không có `prod`/`test`, và flag bật. Migration V28 chỉ tạo schema/constraint; không chứa tài khoản/mật khẩu. Database production không được bật seed.
 

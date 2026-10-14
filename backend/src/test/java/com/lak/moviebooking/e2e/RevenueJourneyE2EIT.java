@@ -161,8 +161,8 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
                 {"title":"Journey Movie","durationMinutes":90,"ageRating":"P","releaseDate":"%s","status":"NOW_SHOWING"}
                 """.formatted(LocalDate.now()),200).path("id").asText());
         UUID cinema=UUID.fromString(postJson("/api/admin/cinemas",admin.accessToken(),null,"""
-                {"name":"Journey Cinema","address":"1 Test Street","city":"HCM","timezone":"Asia/Ho_Chi_Minh","status":"ACTIVE"}
-                """,200).path("id").asText());
+                {"name":"Journey Cinema","address":"1 Test Street","city":"HCM","timezone":"Asia/Ho_Chi_Minh","status":"ACTIVE","manager":{"fullName":"Journey Manager","email":"journey-manager-%s@example.test","password":"journey-password-2026"}}
+                """.formatted(UUID.randomUUID()),200).path("id").asText());
         JsonNode room=postJson("/api/admin/cinemas/"+cinema+"/auditoriums",admin.accessToken(),null,"""
                 {"name":"Journey Room","screenFormat":"2D","cleanupMinutes":0,"status":"ACTIVE"}
                 """,200);
@@ -448,6 +448,8 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
     }
 
     private String managerToken(UUID cinemaId) {
+        var designated=jdbcTemplate.queryForList("SELECT user_id FROM cinema_managers WHERE cinema_id=?",UUID.class,cinemaId);
+        if(!designated.isEmpty()) return accessTokens.issue(designated.getFirst(),Set.of("CINEMA_MANAGER"),Instant.now());
         return scopedStaffToken(cinemaId, "CINEMA_MANAGER", UUID.fromString("00000000-0000-0000-0000-000000000103"));
     }
 
@@ -458,6 +460,7 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
                 userId, role.toLowerCase() + "-" + userId + "@example.test", "not-used", now, now);
         jdbcTemplate.update("INSERT INTO user_roles (user_id,role_id,assigned_at) VALUES (?,?,?)", userId, roleId, now);
         jdbcTemplate.update("INSERT INTO staff_cinema_assignments (user_id,cinema_id,assigned_at) VALUES (?,?,?)", userId, cinemaId, now);
+        if("CINEMA_MANAGER".equals(role)) jdbcTemplate.update("INSERT INTO cinema_managers(cinema_id,user_id,assigned_at) VALUES(?,?,?)",cinemaId,userId,now);
         return accessTokens.issue(userId, Set.of(role), Instant.now());
     }
 

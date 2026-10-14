@@ -48,7 +48,17 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - **Local thực tế:** 34 rạp ACTIVE/34 tỉnh thành, 34 manager/34 scope, 136 hồ sơ không đăng nhập. Giữ 3 rạp mẫu có lịch sử ở INACTIVE (37 dòng rạp tổng cộng); 102 phòng/8.160 ghế của bộ seed mới, ngoài 9 phòng/720 ghế lịch sử. Migration V27→V28 đạt; 8 bảng giao dịch/audit giữ nguyên count/fingerprint trước và sau nâng cấp. Khởi động lại lần cuối: 27 bảng danh mục/identity/nhân sự/giá/snapshot/voucher/lịch sử giữ nguyên count/fingerprint.
 - **HTTP smoke:** public 34 rạp/34 tỉnh thành; admin thấy 34 active + 3 archived; manager Hà Nội thấy đúng 1 rạp/3 phòng, truy cập TP.HCM trả 403; khách vào admin trả 403. Backend 8081 và frontend 5173 HTTP 200. Không tạo booking/payment SUCCESS/ticket giả; báo cáo giao dịch phát sinh từ luồng sandbox.
 - **Evidence local (Git ignored):** `.superpowers/sdd/task-p0/branch-seed-full.log`, `branch-seed-final-targeted.log`, `branch-seed-history-before.txt`/`branch-seed-history-after.txt`, `branch-seed-rerun-before.txt`/`branch-seed-rerun-after.txt`, `branch-seed-http-smoke.json`.
-- **Hướng dẫn/dữ liệu giả định:** `docs/BE/local-demo-seed.md`; contract trong `docs/BE/design-systems.md`. UI/API Cinema Detail tổng hợp, danh sách/CRUD nhân viên, cấp/thay manager và lifecycle tạo rạp theo contract sẽ triển khai ở giai đoạn tiếp theo.
+- **Hướng dẫn/dữ liệu giả định:** `docs/BE/local-demo-seed.md`; contract trong `docs/BE/design-systems.md`. Cinema Detail, CRUD nhân viên, cấp manager cho rạp chưa có và tạo rạp theo contract đã triển khai ở LAK-211; chưa có luồng thay manager.
+
+## LAK-211 — Hoàn thiện UX quản trị theo đánh giá 2026-10-14 (đã triển khai, chờ Browser)
+
+- [x] **211.1 — Luồng vận hành:** menu/route theo role; nguồn phim lập lịch dành manager; loading/empty/error/retry, xác nhận và chống gửi trùng; phân trang/lọc thật cho booking/payment/refund/user, giữ API danh sách cũ tương thích.
+- [x] **211.2 — Component và thị giác:** page header/gutter, bảng/pagination, button/status/form, contrast; focus dialog và menu mobile, skeleton và responsive. Sidebar nhả focus/scroll khi chuyển desktop; biểu đồ âm/dương chung mốc 0.
+- [x] **211.3 — Màn hình:** Cinema Detail và CRUD hồ sơ nhân sự theo chi nhánh; một manager/chi nhánh khi tạo rạp; sơ đồ ghế trực quan với restriction; form bảng giá và preview giá do server quyết định; tra cứu giao dịch chi tiết. V29 thêm version; tạo rạp kèm manager là một transaction, credentials được che khỏi debug rendering.
+- [x] **211.4a — Kiểm tra tự động/local:** root `scripts/dev.ps1 verify` exit 0: **60 unit + 194 integration + 31 concurrency = 285 BE**, **98 test/39 file FE**, lint/typecheck/build đạt. Sau sửa fallback array, lint lại exit 0, còn 7 warning cũ; Vite còn warning bundle 754 kB. Targeted cuối 6 unit + 25 IT đạt; local V28→V29 giữ fingerprint 8 bảng lịch sử. HTTP smoke admin/manager/customer, branch/staff/layout/pricing/preview/detail/scope đạt.
+- [ ] **211.4b — Browser:** nghiệm thu trực tiếp desktop/mobile 375/768/1024/1280, zoom 200% và keyboard. Inventory tiếp tục `apps=[]/browsers=[]`, IAB không khả dụng; user đã chọn kết nối nhưng chưa có browser điều khiển. Không coi component test/HTTP là nghiệm thu hiển thị. Checklist và bằng chứng: `docs/FE/admin-ux-acceptance.md`. Không đóng LAK-200.11/umbrella cũ.
+
+Tạo commit tính năng sau kiểm tra; giữ thay đổi poster/assets sẵn có của người dùng ngoài commit. Local mới đang chạy ở 5173/8081; vẫn 34 rạp ACTIVE, 34 manager và 136 hồ sơ không đăng nhập.
 
 ## Các task MVP còn mở
 

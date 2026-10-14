@@ -6,6 +6,8 @@ import i18n, { displayLocale } from '../../i18n'
 import { getAdminCinemas, getReportSummary, type CinemaAdmin, type ReportSummary } from './adminApi'
 import { useAuth } from '../auth/AuthProvider'
 import './reportingCopy'
+import { SignedBar } from './SignedBar'
+import { LoadingRows } from './AdminUi'
 
 const zone = 'Asia/Ho_Chi_Minh'
 const copy = {
@@ -40,7 +42,7 @@ function Delta({ current, previous, c, number }: { current: number; previous: nu
 function MetricCard({ label, value, previous, c, number }: { label: string; value: string; previous?: { current: number; value: number }; c: DashboardCopy; number: Intl.NumberFormat }) {
   return <article className="rounded-xl border border-border bg-surface p-5">
     <h2 className="text-sm font-medium text-text-secondary">{label}</h2>
-    <p className="mt-2 text-2xl font-bold text-text-primary">{value}</p>
+    <p className="mt-2 admin-page-title">{value}</p>
     {previous && <p className="mt-2"><Delta current={previous.current} previous={previous.value} c={c} number={number} /></p>}
   </article>
 }
@@ -54,7 +56,7 @@ function RevenueChart({ daily, c, money, number }: { daily: ReportSummary['daily
     <div className="mt-5 max-h-96 space-y-2 overflow-y-auto">
       {shown.map((item) => <div key={item.date} className="grid grid-cols-[5rem_minmax(0,1fr)_7rem] items-center gap-3 text-xs sm:grid-cols-[6rem_minmax(0,1fr)_9rem]">
         <span>{item.date.slice(5)}</span>
-        <div className="h-4 rounded bg-slate-100" aria-hidden="true"><div className={`h-4 rounded ${item.netRevenue < 0 ? 'bg-amber-500' : 'bg-primary'}`} style={{ width: `${Math.abs(item.netRevenue) / max * 100}%` }} /></div>
+        <SignedBar value={item.netRevenue} scale={max} />
         <span className="text-right font-semibold">{money.format(item.netRevenue)}<small className="block font-normal text-text-secondary">{number.format(item.seatsSold)} {c.seats}</small></span>
       </div>)}
     </div>
@@ -106,7 +108,7 @@ export function AdminDashboardPage() {
     let active = true
     void getReportSummary({ from, to, cinemaId: cinemaId || undefined }).then(
       (value) => { if (active) { setReport(value); setLoadedFilter({ from, to, cinemaId }); setError(null); setRefreshing(false) } },
-      (reason: unknown) => { if (active) { setError(errorMessage(reason)); setRefreshing(false) } },
+      (reason: unknown) => { if (active) { if (isAxiosError(reason) && (reason.response?.status === 401 || reason.response?.status === 403)) setReport(null); setError(errorMessage(reason)); setRefreshing(false) } },
     )
     return () => { active = false }
   }, [from, to, cinemaId, filterKey, retry])
@@ -143,9 +145,9 @@ export function AdminDashboardPage() {
     { label: d.missingTicket, count: alerts.paidWithoutTicket, to: '/admin/bookings?exception=PAID_WITHOUT_TICKET' },
   ] : []
 
-  return <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+  return <main className="admin-page space-y-5">
     <header className="flex flex-wrap items-start justify-between gap-3">
-      <div><h1 className="text-3xl font-bold text-text-primary">Dashboard</h1>
+      <div><h1 className="admin-page-title">Dashboard</h1>
         <p className="mt-2 text-sm text-text-secondary">{c.intro}</p></div>
       {report && <p className="text-xs text-text-secondary">{c.updated} {updatedAt.format(new Date(report.asOf))}</p>}
     </header>
@@ -154,7 +156,7 @@ export function AdminDashboardPage() {
       {[{ label: c.today, from: today }, { label: c.days7, from: shiftDate(today, -6) },
         { label: c.days30, from: shiftDate(today, -29) }, { label: c.thisMonth, from: today.slice(0, 7) + '-01' }]
         .map((item) => <button key={item.label} type="button" onClick={() => preset(item.from)}
-          className="min-h-11 rounded-lg border border-border bg-surface px-4 text-sm font-semibold hover:border-primary focus-visible:outline-2 focus-visible:outline-primary">{item.label}</button>)}
+          aria-pressed={from === item.from && to === today} className={`min-h-11 rounded-lg border px-4 text-sm font-semibold hover:border-primary focus-visible:outline-2 focus-visible:outline-primary ${from === item.from && to === today ? 'border-primary bg-primary-soft text-primary' : 'border-border bg-surface'}`}>{item.label}</button>)}
     </div>
     <form key={params.toString()} onSubmit={apply} className="mt-3 grid gap-3 rounded-xl border border-border bg-surface p-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1.5fr_auto]" aria-label={c.filter}>
       <label className="text-sm font-medium">{c.from}<input name="from" type="date" required defaultValue={from} className="control mt-1" /></label>
@@ -167,7 +169,8 @@ export function AdminDashboardPage() {
     </form>
     {filterError && <p role="alert" className="mt-2 text-sm text-red-700">{filterError}</p>}
     {cinemasError && <p role="alert" className="mt-2 text-sm text-red-700">{d.cinemasError} {cinemasError}</p>}
-    {(refreshing || (report !== null && loadedFilterKey !== filterKey)) && <p role="status" className="mt-4 text-sm text-text-secondary">{report ? c.refreshing : c.loading}</p>}
+    {refreshing && !report && <LoadingRows label={c.loading} />}
+    {report && (refreshing || loadedFilterKey !== filterKey) && <p role="status" className="mt-4 text-sm text-text-secondary">{c.refreshing}</p>}
     {error && <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800">
       <p>{error}{report ? d.staleReport : ''}</p>
       <button type="button" className="mt-2 min-h-11 font-semibold underline" onClick={() => { setRefreshing(true); setRetry((value) => value + 1) }}>{c.retry}</button>

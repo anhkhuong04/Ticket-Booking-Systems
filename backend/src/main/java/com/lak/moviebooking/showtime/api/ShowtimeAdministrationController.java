@@ -54,6 +54,17 @@ public class ShowtimeAdministrationController {
     @PostMapping("/showtimes") public ShowtimeView createShowtime(@AuthenticationPrincipal AuthenticatedPrincipal actor,@Valid @RequestBody ShowtimeRequest request){var auditorium=cinemaShowtimeQuery.findAuditorium(request.auditoriumId());cinemaScopeAuthorizer.requireAccess(actor,auditorium.cinemaId());return showtimeManagement.createShowtime(actor.userId(),new ShowtimeCreateCommand(request.movieId(),request.auditoriumId(),request.startAt(),request.priceOverrides()==null?Map.of():request.priceOverrides()));}
     @DeleteMapping("/showtimes/{showtimeId}") public AdminShowtimeView cancelShowtime(@AuthenticationPrincipal AuthenticatedPrincipal actor,@org.springframework.web.bind.annotation.PathVariable UUID showtimeId){cinemaScopeAuthorizer.requireAccess(actor,showtimeManagement.findShowtimeCinemaId(showtimeId));return showtimeManagement.cancelShowtime(actor.userId(),showtimeId);}
     private void requireProfileAccess(AuthenticatedPrincipal actor,UUID profileId){var cinemaId=showtimeManagement.findPriceProfileCinemaId(profileId);if(cinemaId.isPresent())cinemaScopeAuthorizer.requireAccess(actor,cinemaId.get());else cinemaScopeAuthorizer.requireSuperAdmin(actor,"/api/admin/price-profiles/"+profileId);}
+    @GetMapping("/pricing-catalog")
+    public List<PriceProfileDetail> pricingCatalog(@AuthenticationPrincipal AuthenticatedPrincipal actor, @RequestParam UUID cinemaId) {
+        cinemaScopeAuthorizer.requireAccess(actor, cinemaId);
+        return showtimeManagement.findPricingCatalog(cinemaId);
+    }
+    @PostMapping("/showtimes/preview")
+    public com.lak.moviebooking.showtime.application.ShowtimePricePreview preview(@AuthenticationPrincipal AuthenticatedPrincipal actor, @Valid @RequestBody ShowtimeRequest request) {
+        var auditorium = cinemaShowtimeQuery.findAuditorium(request.auditoriumId());
+        cinemaScopeAuthorizer.requireAccess(actor, auditorium.cinemaId());
+        return showtimeManagement.previewPrices(new ShowtimeCreateCommand(request.movieId(), request.auditoriumId(), request.startAt(), request.priceOverrides()));
+    }
     private void requireRuleAccess(AuthenticatedPrincipal actor,UUID ruleId){var cinemaId=showtimeManagement.findPriceRuleCinemaId(ruleId);if(cinemaId.isPresent())cinemaScopeAuthorizer.requireAccess(actor,cinemaId.get());else cinemaScopeAuthorizer.requireSuperAdmin(actor,"/api/admin/price-rules/"+ruleId);}
     public record PriceProfileRequest(UUID cinemaId,@NotBlank String name,@NotNull LocalDate effectiveFrom,LocalDate effectiveTo,@NotNull @Pattern(regexp="ACTIVE|INACTIVE") String status){}
     public record PriceRuleRequest(@NotNull @Pattern(regexp="ANY|WEEKDAY|WEEKEND") String dayType,LocalTime timeFrom,LocalTime timeTo,String screenFormat,String seatType,@Min(1) long amount,@Min(0) int priority){}

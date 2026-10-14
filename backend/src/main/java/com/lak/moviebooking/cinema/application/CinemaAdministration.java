@@ -14,5 +14,6 @@ public interface CinemaAdministration {
     void deactivateAuditorium(UUID actorId, UUID auditoriumId);
     AuditoriumView auditorium(UUID auditoriumId);
     List<SeatView> seats(UUID auditoriumId);
+    AuditoriumLayout layout(UUID auditoriumId);
     List<SeatView> replaceSeats(UUID actorId, UUID auditoriumId, List<SeatWriteCommand> seats);
 }

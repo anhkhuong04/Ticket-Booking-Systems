@@ -73,7 +73,15 @@ class JdbcAdminOperations implements AdminOperations {
                 FROM users u LEFT JOIN user_roles ur ON ur.user_id=u.id LEFT JOIN roles role ON role.id=ur.role_id
                 LEFT JOIN staff_cinema_assignments sca ON sca.user_id=u.id LEFT JOIN cinemas c ON c.id=sca.cinema_id
                 WHERE (CAST(? AS text) IS NULL OR u.email ILIKE ? OR u.full_name ILIKE ? OR COALESCE(u.phone,'') ILIKE ?) GROUP BY u.id ORDER BY u.created_at DESC LIMIT 200""", this::user, blank(query),like(query),like(query),like(query)); }
-    @Override public AdminRefundView refund(UUID refundId, Set<UUID> scope) { return refunds(null,false,null,null,scope).stream().filter(value -> value.id().equals(refundId)).findFirst().orElseThrow(() -> ApplicationException.notFound("ADMIN_REFUND_NOT_FOUND", "Refund was not found")); }
+    @Override public AdminRefundView refund(UUID refundId, Set<UUID> scope) {
+        return jdbc.query("""
+                SELECT r.id,b.booking_code,c.id,c.name,r.amount,r.reason,r.status,r.attempt_count,r.requested_at,r.refunded_at
+                FROM refunds r JOIN bookings b ON b.id=r.booking_id JOIN showtimes st ON st.id=b.showtime_id
+                JOIN auditoriums a ON a.id=st.auditorium_id JOIN cinemas c ON c.id=a.cinema_id
+                WHERE r.id=? AND (? = '{}' OR c.id=ANY(CAST(? AS uuid[])))
+                """,this::refund,refundId,scopeArray(scope),scopeArray(scope)).stream().findFirst()
+                .orElseThrow(()->ApplicationException.notFound("ADMIN_REFUND_NOT_FOUND", "Refund was not found"));
+    }
     @Override @Transactional public void retryFailedRefund(UUID actorId, UUID refundId, Set<UUID> scope) {
         AdminRefundView value=refund(refundId,scope); Instant now=clock.instant(); int updated=jdbc.update("UPDATE refunds SET status='REQUESTED',next_attempt_at=?,last_error_code=NULL,updated_at=? WHERE id=? AND status='REFUND_FAILED'", at(now),at(now),refundId);
         if(updated!=1) throw ApplicationException.businessRule("REFUND_RETRY_INVALID","Refund is not eligible for retry");

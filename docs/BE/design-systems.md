@@ -560,6 +560,27 @@ payment `SUCCESS.paid_at` trừ refund `REFUNDED.refunded_at`, booking/ghế bá
 và occupancy snapshot là `SOLD / ghế không BLOCKED` của suất `SCHEDULED`. Một ticket có thể chứa nhiều ghế,
 không dùng số ticket entity làm số lượng ghế bán. Operational alerts không lọc theo kỳ, chỉ theo cinema scope;
 refund `REQUESTED` quá SLA mặc định 24 giờ được cảnh báo (cấu hình `app.reporting.refund-sla-hours`).
+
+#### Tra cứu vận hành có phân trang (LAK-211)
+
+- `GET /api/admin/{bookings|payments|refunds|users}/search` trả `{content,page,size,totalElements,totalPages}`; page từ 0, tối đa 1.000.000, size 1–100 (mặc định 20), q tối đa 150 ký tự. Giữ API danh sách cũ để tương thích; màn quản trị mới dùng `/search`, không phân trang trên 200 dòng đã cắt.
+- Booking/payment/refund nhận `status`, `cinemaId`, `date`; booking thêm `exception` theo enum cảnh báo hiện có, refund thêm `overdue`. Ngày booking là ngày chiếu; payment là ngày tạo; refund là ngày yêu cầu, đều theo `Asia/Ho_Chi_Minh`. Users nhận q/status/role và chỉ SUPER_ADMIN. Count/page dùng cùng predicate trong một transaction REPEATABLE_READ, thứ tự timestamp/id ổn định.
+- `GET /api/admin/showtimes/movies?page=0&size=100` trả trang phim chưa archived qua application port Catalog, chỉ admin hoặc manager có assignment; chỉ trả metadata lựa chọn. API quản trị catalog và users vẫn chỉ SUPER_ADMIN. UI không hiển thị các mục này cho manager.
+
+#### Giá và chi tiết giao dịch bổ sung (LAK-211)
+
+- `GET /api/admin/pricing-catalog?cinemaId` kiểm tra scope và trả bảng giá chi nhánh cùng bảng giá hệ thống trong một REPEATABLE_READ snapshot. Chỉ Super Admin sửa được bảng giá hệ thống; quyền ghi các endpoint cũ giữ nguyên.
+- `POST /api/admin/showtimes/preview` nhận cùng command tạo suất (movieId/auditoriumId/startAt/priceOverrides), kiểm tra scope và dữ liệu, trả endAt/salesCloseAt và giá/nguồn từng loại ghế. Dùng chung resolver với tạo suất trong transaction read-only REPEATABLE_READ; không tạo snapshot, giữ giá hoặc tạo suất. Giá ghi đè chỉ nhận STANDARD/VIP/COUPLE với tiền nguyên dương. Tạo suất vẫn kiểm tra lại thời gian/phim/phòng/giá/xung đột.
+- Read port phòng thông thường không khóa. Riêng tạo suất khóa SHARE hàng auditorium trước khi đọc seats; thay sơ đồ/metadata phòng khóa UPDATE cùng hàng và kiểm tra chưa có suất. Hai thao tác tuần tự hóa để không tạo suất từ sơ đồ đang bị thay.
+- `GET /api/admin/booking-details?bookingCode` tra mã chính xác trong cinema scope (ngoài scope trả 404); snapshot REPEATABLE_READ gồm header đơn, các dòng ghế/giá snapshot, subtotal/discount/serviceFee, tối đa 100 payment và refund gần nhất với cờ morePayments/moreRefunds, trạng thái vé. Không truy vấn/serialize QR, token, signature hoặc raw provider payload. Đây là read model vận hành cùng các query list, không thay dữ liệu tài chính.
+- Retry refund tra trực tiếp refundId và cinema scope; không phụ thuộc giới hạn 200 dòng của API legacy.
+
+#### Chi tiết chi nhánh và hồ sơ nhân viên (LAK-211)
+
+- `GET /api/admin/cinemas/{id}/branch` trả thông tin rạp, phòng, tổng ghế, số hồ sơ ACTIVE/INACTIVE và manager (id, tên, email, trạng thái tài khoản). Chỉ SA hoặc manager đúng scope; legacy thiếu manager hiển thị rõ và không được kích hoạt trước khi gán manager.
+- `POST /api/admin/cinemas` bổ sung bắt buộc `manager:{fullName,email,password}`. SA tạo cinema/user/role/assignment/registry trong cùng transaction qua application port Identity. Password 12 ký tự trở lên, tối đa 72 byte UTF-8, BCrypt; email đã dùng trả 409 và rollback toàn bộ, không nâng quyền user khác. PUT thông tin rạp giữ body cũ. SA có thể `POST /api/admin/cinemas/{id}/manager` để tạo manager cho rạp legacy chưa có; không tạo tài khoản thứ hai cho rạp đã đăng ký.
+- `GET/POST /api/admin/cinemas/{id}/staff`, `PUT /api/admin/cinemas/{id}/staff/{staffId}` quản lý hồ sơ không đăng nhập. List q/status/position/page/size (size≤100); mã nhân viên unique và bất biến, tên≤150, position theo V28, joinedOn là ngày lịch, trạng thái ACTIVE/INACTIVE. Update gửi version; xung đột 409 yêu cầu tải lại. Không xóa vật lý; không nhận role/password/userId. Audit cùng transaction chỉ ID/status/count/version, không ghi tên hoặc thông tin đăng nhập.
+- `GET /api/admin/auditoriums/{id}/layout` trả room/seats/mutable; phòng đã có bất kỳ showtime nào là read-only. Editor khóa hàng auditorium khi thay layout; tạo showtime giữ shared lock cùng auditorium để không chạy xuyên qua kiểm tra restriction. Không thay snapshot của suất/booking cũ.
 `SUPER_ADMIN` có thể xem toàn hệ thống; manager không có chi nhánh được gán phải bị từ chối, không coi scope
 rỗng là quyền xem toàn hệ thống. `GET /api/admin/reports/summary` trả `previousPeriod`, `daily`, `alerts`,
 `topMovies`, `asOf`; mỗi ngày và KPI net revenue phải reconciliation từ cùng sự kiện payment/refund.

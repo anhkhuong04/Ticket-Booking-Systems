@@ -14,12 +14,14 @@ import org.springframework.stereotype.Repository;
 class JdbcCinemaShowtimeQuery implements CinemaShowtimeQuery {
     private final JdbcTemplate jdbcTemplate;
     JdbcCinemaShowtimeQuery(JdbcTemplate jdbcTemplate) { this.jdbcTemplate = jdbcTemplate; }
-    @Override public AuditoriumForShowtime findAuditorium(UUID auditoriumId) {
+    @Override public AuditoriumForShowtime findAuditorium(UUID auditoriumId) { return auditorium(auditoriumId, false); }
+    @Override public AuditoriumForShowtime lockAuditoriumForShowtime(UUID auditoriumId) { return auditorium(auditoriumId, true); }
+    private AuditoriumForShowtime auditorium(UUID auditoriumId, boolean lock) {
         return jdbcTemplate.query("""
                 SELECT a.id, a.cinema_id, c.name AS cinema_name, c.address AS cinema_address, a.screen_format, a.cleanup_minutes
                 FROM auditoriums a JOIN cinemas c ON c.id = a.cinema_id
                 WHERE a.id = ? AND a.status = 'ACTIVE' AND c.status = 'ACTIVE'
-                """, (rs, row) -> new AuditoriumForShowtime(rs.getObject("id", UUID.class), rs.getObject("cinema_id", UUID.class),
+                """ + (lock ? " FOR SHARE OF a" : ""), (rs, row) -> new AuditoriumForShowtime(rs.getObject("id", UUID.class), rs.getObject("cinema_id", UUID.class),
                 rs.getString("cinema_name"), rs.getString("cinema_address"), rs.getString("screen_format"), rs.getInt("cleanup_minutes")), auditoriumId)
                 .stream().findFirst().orElseThrow(() -> ApplicationException.businessRule("INACTIVE_AUDITORIUM", "Auditorium is not active"));
     }

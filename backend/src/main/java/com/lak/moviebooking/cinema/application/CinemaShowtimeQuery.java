@@ -5,5 +5,6 @@ import java.util.UUID;
 
 public interface CinemaShowtimeQuery {
     AuditoriumForShowtime findAuditorium(UUID auditoriumId);
+    AuditoriumForShowtime lockAuditoriumForShowtime(UUID auditoriumId);
     List<SeatForShowtime> findSeats(UUID auditoriumId);
 }

@@ -1,11 +1,106 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { isAxiosError } from 'axios'
-import { Link, useSearchParams } from 'react-router-dom'
-import { getAdminBookings, getAdminPayments, getAdminRefunds, getAdminUsers, retryRefund, setUserLocked, type AdminBookingRow, type AdminPaymentRow, type AdminRefundRow, type AdminUserRow } from './adminApi'
-const money=new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0}); const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
-function fail(e:unknown){return isAxiosError<{message?:string}>(e)?e.response?.data?.message??'Không thể tải dữ liệu.':'Không thể tải dữ liệu.'} function Page({title,children}:{title:string;children:ReactNode}){return <main className="mx-auto max-w-7xl p-4 sm:p-6"><h1 className="text-2xl font-bold">{title}</h1>{children}</main>} function Status({value}:{value:string}){return <span className="rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-primary">{value}</span>} function Table({head,children}:{head:string[];children:ReactNode}){return <div className="mt-5 overflow-x-auto rounded-xl border border-border bg-surface"><table className="min-w-full text-left text-sm"><thead className="bg-slate-50"><tr>{head.map(x=><th className="p-3" key={x}>{x}</th>)}</tr></thead><tbody className="divide-y divide-border">{children}</tbody></table></div>}
-function useRows<T>(loadRows:()=>Promise<T[]>) {const[rows,setRows]=useState<T[]>([]);const[error,setError]=useState<string>();const request=useRef(0);const load=useCallback(()=>{const id=++request.current;void loadRows().then(value=>{if(id===request.current){setRows(value);setError(undefined)}},e=>{if(id===request.current)setError(fail(e))})},[loadRows]);const invalidate=useCallback(()=>{request.current++},[]);useEffect(()=>{load();return invalidate},[load,invalidate]);return{rows,error,load}}
-export function AdminBookingsPage(){const[params]=useSearchParams();const status=params.get('status')??undefined;const exception=params.get('exception')??undefined;const cinemaId=params.get('cinemaId')??undefined;const[q,setQ]=useState('');const loader=useCallback(()=>getAdminBookings({q:q||undefined,status,exception,cinemaId}),[q,status,exception,cinemaId]);const{rows,error}=useRows<AdminBookingRow>(loader);return <Page title="Booking">{(status||exception||cinemaId)&&<p className="mt-3 text-sm text-text-secondary">Danh sách cảnh báo · {exception??status??'Tất cả trạng thái'} <Link className="font-semibold text-primary underline" to="/admin/bookings">Xóa bộ lọc</Link></p>}<input value={q} onChange={e=>setQ(e.target.value)} className="control mt-5 max-w-md" placeholder="Mã booking, email hoặc số điện thoại"/>{error&&<p role="alert">{error}</p>}<Table head={['Mã','Khách','Suất chiếu','Tổng','Trạng thái']}>{rows.map(r=><tr key={r.id}><td>{r.bookingCode}</td><td className="p-3">{r.customerName}<small className="block">{r.customerEmail}</small></td><td>{r.movieTitle}<small className="block">{r.cinemaName} · {date.format(new Date(r.startAt))}</small></td><td>{money.format(r.totalAmount)}</td><td><Status value={r.status}/></td></tr>)}</Table></Page>}
-export function AdminPaymentsPage(){const[q,setQ]=useState('');const loader=useCallback(()=>getAdminPayments({q:q||undefined}),[q]);const{rows,error}=useRows<AdminPaymentRow>(loader);return <Page title="Thanh toán"><input value={q} onChange={e=>setQ(e.target.value)} className="control mt-5 max-w-md" placeholder="Booking hoặc mã giao dịch"/>{error&&<p role="alert">{error}</p>}<Table head={['Booking','Provider','Số tiền','Trạng thái','Thời gian']}>{rows.map(r=><tr key={r.id}><td>{r.bookingCode}</td><td>{r.provider}<small className="block">{r.transactionReference}</small></td><td>{money.format(r.amount)}</td><td><Status value={r.status}/></td><td>{date.format(new Date(r.paidAt??r.createdAt))}</td></tr>)}</Table></Page>}
-export function AdminRefundsPage(){const[params]=useSearchParams();const status=params.get('status')??undefined;const overdue=params.get('overdue')==='true';const cinemaId=params.get('cinemaId')??undefined;const loader=useCallback(()=>getAdminRefunds({status,cinemaId,overdue:overdue?'true':undefined}),[status,cinemaId,overdue]);const{rows,error,load}=useRows<AdminRefundRow>(loader);const[busy,setBusy]=useState('');const retry=async(r:AdminRefundRow)=>{if(!window.confirm(`Gửi lại yêu cầu hoàn cho ${r.bookingCode}? Thao tác sẽ được audit.`))return;setBusy(r.id);try{await retryRefund(r.id);load()}finally{setBusy('')}};return <Page title="Hoàn tiền"><p className="mt-2 text-sm text-text-secondary">Không sửa giao dịch trực tiếp; retry refund lỗi được audit.</p>{(status||cinemaId||overdue)&&<p className="mt-2 text-sm text-text-secondary">Danh sách cảnh báo · {overdue?'Quá SLA':status??'Tất cả trạng thái'} <Link className="font-semibold text-primary underline" to="/admin/refunds">Xóa bộ lọc</Link></p>}{error&&<p role="alert">{error}</p>}<Table head={['Booking','Rạp','Số tiền','Trạng thái','Thao tác']}>{rows.map(r=><tr key={r.id}><td>{r.bookingCode}</td><td>{r.cinemaName}</td><td>{money.format(r.amount)}</td><td><Status value={r.status}/></td><td>{r.status==='REFUND_FAILED'&&<button disabled={busy===r.id} onClick={()=>void retry(r)} className="min-h-11 font-semibold text-primary">Retry</button>}</td></tr>)}</Table></Page>}
-export function AdminUsersPage(){const[q,setQ]=useState('');const loader=useCallback(()=>getAdminUsers(q||undefined),[q]);const{rows,error,load}=useRows<AdminUserRow>(loader);const[busy,setBusy]=useState('');const toggle=async(r:AdminUserRow)=>{const locked=r.status==='ACTIVE';if(!window.confirm(`${locked?'Khóa':'Mở khóa'} ${r.email}? Thao tác sẽ được audit.`))return;setBusy(r.id);try{await setUserLocked(r.id,locked);load()}finally{setBusy('')}};return <Page title="Người dùng"><input value={q} onChange={e=>setQ(e.target.value)} className="control mt-5 max-w-md" placeholder="Tên, email hoặc số điện thoại"/>{error&&<p role="alert">{error}</p>}<Table head={['Người dùng','Vai trò / phạm vi','Trạng thái','Thao tác']}>{rows.map(r=><tr key={r.id}><td>{r.fullName}<small className="block">{r.email}</small></td><td>{r.roles.join(', ')}<small className="block">{r.cinemaNames.join(', ')||'Toàn hệ thống'}</small></td><td><Status value={r.status}/></td><td><button disabled={busy===r.id} onClick={()=>void toggle(r)} className="min-h-11 font-semibold text-primary">{r.status==='ACTIVE'?'Khóa':'Mở khóa'}</button></td></tr>)}</Table></Page>}
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthProvider'
+import { BookingDetailDrawer } from './BookingDetailDrawer'
+import { AdminDialog } from './AdminDialog'
+import { AdminPage, StatusBadge, Notice, LoadingRows, Pagination, ConfirmDialog } from './AdminUi'
+import { adminError } from './adminErrors'
+import { getAdminCinemas, searchOperations, retryRefund, setUserLocked, type AdminResult, type OperationRow, type OperationKind, type CinemaAdmin } from './adminApi'
+
+const money = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 })
+const date = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
+const titles = { bookings: 'Đơn đặt vé', payments: 'Thanh toán', refunds: 'Hoàn tiền', users: 'Tài khoản đăng nhập' }
+const states = {
+  bookings: ['PENDING_PAYMENT', 'PAID', 'PAYMENT_REVIEW', 'EXPIRED', 'REFUND_PENDING', 'REFUNDED', 'CANCELLED'],
+  payments: ['INITIATED', 'SUCCESS', 'FAILED', 'EXPIRED'], refunds: ['REQUESTED', 'REFUND_FAILED', 'REFUNDED'], users: ['ACTIVE', 'LOCKED'],
+}
+const stateLabels: Record<string, string> = { PENDING_PAYMENT: 'Chờ thanh toán', PAID: 'Đã thanh toán', PAYMENT_REVIEW: 'Cần đối soát', EXPIRED: 'Hết hạn', REFUND_PENDING: 'Đang hoàn tiền', REFUNDED: 'Đã hoàn tiền', CANCELLED: 'Đã hủy', INITIATED: 'Đang xác minh', SUCCESS: 'Thành công', FAILED: 'Thất bại', REQUESTED: 'Chờ xử lý', REFUND_FAILED: 'Hoàn tiền lỗi', ACTIVE: 'Hoạt động', LOCKED: 'Đã khóa' }
+type Action = { id: string; label: string; type: 'retry' | 'lock' | 'unlock' }
+
+function useOperations(kind: OperationKind, query: string) {
+  const [retry, setRetry] = useState(0)
+  const [loaded, setLoaded] = useState<{ key: string; query: string; data?: AdminResult<OperationRow>; error?: string }>()
+  const key = `${kind}|${query}|${retry}`
+  useEffect(() => {
+    const abort = new AbortController()
+    void searchOperations(kind, Object.fromEntries(new URLSearchParams(query)), abort.signal).then(
+      data => { if (!abort.signal.aborted) setLoaded({ key, query, data }) },
+      error => { if (!abort.signal.aborted) setLoaded({ key, query, error: adminError(error) }) },
+    )
+    return () => abort.abort()
+  }, [key, kind, query])
+  return { data: loaded?.key === key ? loaded.data : undefined, error: loaded?.key === key ? loaded.error : undefined, loading: loaded?.key !== key, refresh: () => setRetry(value => value + 1) }
+}
+
+function OperationsPage({ kind }: { kind: OperationKind }) {
+  const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const query = params.toString()
+  const [cinemas, setCinemas] = useState<CinemaAdmin[]>([])
+  const [cinemasError, setCinemasError] = useState<string>()
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [detail, setDetail] = useState<string | null>(null)
+  const [action, setAction] = useState<Action>()
+  const [busy, setBusy] = useState(false)
+  const saving = useRef(false)
+  const [actionError, setActionError] = useState<string>()
+  const { data, loading, error, refresh } = useOperations(kind, query)
+  const closeFilters = useCallback(() => setFiltersOpen(false), [])
+  useEffect(() => {
+    let active = true
+    if (kind !== 'users') void getAdminCinemas().then(rows => { if (active) setCinemas(rows) }, () => { if (active) setCinemasError('Không thể tải bộ lọc chi nhánh. Hãy tải lại trang.') })
+    return () => { active = false }
+  }, [kind])
+  const apply = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget), next = new URLSearchParams()
+    for (const key of ['q', 'status', 'cinemaId', 'date', 'role', 'overdue', 'exception']) {
+      const value = String(values.get(key) ?? '').trim()
+      if (value) next.set(key, value)
+    }
+    if (kind === 'bookings' && params.get('exception')) next.set('exception', params.get('exception') ?? '')
+    next.set('page', '0'); next.set('size', '20')
+    setParams(next); setFiltersOpen(false)
+  }
+  const confirm = async () => {
+    if (!action || saving.current) return
+    saving.current = true; setBusy(true); setActionError(undefined)
+    try {
+      if (action.type === 'retry') await retryRefund(action.id)
+      else await setUserLocked(action.id, action.type === 'lock')
+      setAction(undefined); refresh()
+    } catch (reason) { setActionError(adminError(reason)); refresh() }
+    finally { saving.current = false; setBusy(false) }
+  }
+  const choose = (value: Action) => { setActionError(undefined); setAction(value) }
+  const filters = <form key={query} onSubmit={apply} className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    {kind === 'bookings' && params.get('exception') && <input type="hidden" name="exception" value={params.get('exception') ?? ''} />}
+    <label className="text-sm font-medium">Tìm kiếm<input name="q" maxLength={150} defaultValue={params.get('q') ?? ''} className="control mt-2" placeholder={kind === 'users' ? 'Tên, email hoặc số điện thoại' : kind === 'bookings' ? 'Mã đơn, email hoặc số điện thoại' : 'Mã đơn hoặc giao dịch'} /></label>
+    <label className="text-sm font-medium">Trạng thái<select name="status" defaultValue={params.get('status') ?? ''} className="control mt-2"><option value="">Tất cả trạng thái</option>{states[kind].map(status => <option key={status} value={status}>{stateLabels[status]}</option>)}</select></label>
+    {kind === 'users' ? <label className="text-sm font-medium">Vai trò<select name="role" defaultValue={params.get('role') ?? ''} className="control mt-2"><option value="">Tất cả vai trò</option><option value="SUPER_ADMIN">Quản trị hệ thống</option><option value="CINEMA_MANAGER">Quản lý chi nhánh</option><option value="CUSTOMER">Khách hàng</option><option value="TICKET_STAFF">Nhân viên đăng nhập cũ</option></select></label> : <>
+      <label className="text-sm font-medium">Chi nhánh<select name="cinemaId" defaultValue={params.get('cinemaId') ?? ''} className="control mt-2"><option value="">Tất cả trong phạm vi của bạn</option>{cinemas.map(cinema => <option key={cinema.id} value={cinema.id}>{cinema.name}</option>)}</select></label>
+      <label className="text-sm font-medium">{kind === 'bookings' ? 'Ngày chiếu' : kind === 'payments' ? 'Ngày tạo thanh toán' : 'Ngày yêu cầu hoàn'}<input name="date" type="date" defaultValue={params.get('date') ?? ''} className="control mt-2" /></label>
+    </>}
+    {kind === 'refunds' && <label className="flex min-h-11 items-center gap-2 text-sm"><input name="overdue" type="checkbox" value="true" defaultChecked={params.get('overdue') === 'true'} />Chỉ yêu cầu quá SLA</label>}
+    <div className="flex flex-wrap gap-2 self-end"><button className="primary-button">Áp dụng</button><button type="button" className="secondary-button" onClick={() => { setParams({}); setFiltersOpen(false) }}>Xóa bộ lọc</button></div>
+  </form>
+  const headings = kind === 'bookings' ? ['Mã đơn', 'Khách hàng', 'Suất chiếu', 'Số tiền', 'Trạng thái'] : kind === 'payments' ? ['Mã đơn', 'Nhà cung cấp / giao dịch', 'Số tiền', 'Trạng thái', 'Thời gian'] : kind === 'refunds' ? ['Mã đơn', 'Chi nhánh', 'Số tiền', 'Trạng thái', 'Thao tác'] : ['Tài khoản', 'Vai trò / phạm vi', 'Trạng thái', 'Thao tác']
+  return <AdminPage title={titles[kind]} description={kind === 'users' ? 'Quản lý quyền đăng nhập. Hồ sơ nhân viên không có tài khoản được quản lý trong từng chi nhánh.' : 'Dữ liệu theo phạm vi được cấp. Thời gian hiển thị theo giờ Việt Nam; mọi bộ lọc được giữ trên URL.'} action={<button className="secondary-button" disabled={loading || busy} onClick={refresh}>Tải lại</button>}>
+    <section aria-label="Bộ lọc" className="mt-6 rounded-xl border border-border bg-surface p-4"><div className="hidden md:block">{filters}</div><button className="secondary-button md:hidden" onClick={() => setFiltersOpen(true)}>Bộ lọc</button>{params.get('exception') && <p className="mt-3 text-sm text-text-secondary">Đang lọc cảnh báo vận hành: {params.get('exception')}</p>}</section>
+    <Notice error={cinemasError} /><Notice error={error} retry={refresh} />
+    <section aria-label={titles[kind]} aria-busy={loading} className="mt-6 overflow-hidden rounded-xl border border-border bg-surface">
+      {loading ? <div className="px-4"><LoadingRows /></div> : data && data.content.length ? <div className="max-h-[65vh] overflow-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr>{headings.map(heading => <th scope="col" key={heading} className={heading === 'Số tiền' ? 'text-right' : ''}>{heading}</th>)}</tr></thead><tbody className="divide-y divide-border">{data.content.map(row => <tr key={row.id}>{'roles' in row ? <>
+        <th scope="row" className="text-left font-medium">{row.fullName}<small className="block font-normal text-text-secondary">{row.email}</small></th><td>{row.roles.map(role => ({ SUPER_ADMIN: 'Quản trị hệ thống', CINEMA_MANAGER: 'Quản lý chi nhánh', CUSTOMER: 'Khách hàng', TICKET_STAFF: 'Nhân viên đăng nhập cũ' })[role] ?? role).join(', ')}<small className="mt-1 block text-text-secondary">{row.cinemaNames.join(', ') || (row.roles.includes('SUPER_ADMIN') ? 'Toàn hệ thống' : row.roles.includes('CUSTOMER') ? 'Tài khoản khách hàng' : 'Chưa gán chi nhánh')}</small></td><td><StatusBadge value={row.status} /></td><td><button className="secondary-button" disabled={busy || row.id === user?.id} title={row.id === user?.id ? 'Bạn không thể khóa tài khoản đang dùng' : undefined} onClick={() => choose({ id: row.id, label: row.fullName, type: row.status === 'ACTIVE' ? 'lock' : 'unlock' })}>{row.status === 'ACTIVE' ? 'Khóa' : 'Mở khóa'}</button></td>
+      </> : 'movieTitle' in row ? <><th scope="row" className="text-left font-medium"><button className="min-h-11 text-primary underline underline-offset-4" onClick={() => setDetail(row.bookingCode)}>{row.bookingCode}</button></th><td>{row.customerName}<small className="block text-text-secondary">{row.customerEmail}</small></td><td>{row.movieTitle}<small className="block text-text-secondary">{row.cinemaName} · {date.format(new Date(row.startAt))}</small></td><td className="text-right tabular-nums whitespace-nowrap">{money.format(row.totalAmount)}</td><td><StatusBadge value={row.status} /></td></> : 'transactionReference' in row ? <><th scope="row" className="text-left font-medium"><button className="min-h-11 text-primary underline underline-offset-4" onClick={() => setDetail(row.bookingCode)}>{row.bookingCode}</button></th><td>{row.provider}<small className="block max-w-64 break-all text-text-secondary">{row.transactionReference}</small></td><td className="text-right tabular-nums whitespace-nowrap">{money.format(row.amount)}</td><td><StatusBadge value={row.status} /></td><td>{date.format(new Date(row.paidAt ?? row.createdAt))}</td></> : <><th scope="row" className="text-left font-medium"><button className="min-h-11 text-primary underline underline-offset-4" onClick={() => setDetail(row.bookingCode)}>{row.bookingCode}</button></th><td>{row.cinemaName}</td><td className="text-right tabular-nums whitespace-nowrap">{money.format(row.amount)}</td><td><StatusBadge value={row.status} /></td><td>{row.status === 'REFUND_FAILED' ? <button disabled={busy} className="secondary-button" onClick={() => choose({ id: row.id, label: row.bookingCode, type: 'retry' })}>Gửi lại yêu cầu hoàn</button> : '—'}</td></>}</tr>)}</tbody></table></div> : !error && <p className="p-8 text-sm text-text-secondary">Không có dữ liệu phù hợp. Hãy đổi hoặc xóa bộ lọc.</p>}
+      {data && <Pagination {...data} busy={loading} onPage={page => setParams(current => { const next = new URLSearchParams(current); next.set('page', String(page)); return next })} />}
+    </section>
+    {filtersOpen && <AdminDialog title="Bộ lọc" onClose={closeFilters} placement="drawer">{filters}</AdminDialog>}
+    {detail && <BookingDetailDrawer key={detail} bookingCode={detail} onClose={() => setDetail(null)} />}
+    {action && <ConfirmDialog title={action.type === 'retry' ? 'Gửi lại yêu cầu hoàn tiền?' : action.type === 'lock' ? 'Khóa tài khoản?' : 'Mở khóa tài khoản?'} busy={busy} error={actionError} onCancel={() => { setAction(undefined); setActionError(undefined) }} onConfirm={() => void confirm()} confirmLabel={action.type === 'retry' ? 'Gửi lại yêu cầu' : action.type === 'lock' ? 'Khóa tài khoản' : 'Mở khóa'}><p>{action.label}</p><p className="mt-2">{action.type === 'lock' ? 'Các phiên đăng nhập đang có sẽ bị thu hồi.' : action.type === 'retry' ? 'Hệ thống sẽ xử lý lại yêu cầu hoàn đã lỗi và ghi nhận thao tác.' : 'Tài khoản có thể đăng nhập trở lại.'}</p></ConfirmDialog>}
+  </AdminPage>
+}
+
+export function AdminBookingsPage() { return <OperationsPage kind="bookings" /> }
+export function AdminPaymentsPage() { return <OperationsPage kind="payments" /> }
+export function AdminRefundsPage() { return <OperationsPage kind="refunds" /> }
+export function AdminUsersPage() { return <OperationsPage kind="users" /> }

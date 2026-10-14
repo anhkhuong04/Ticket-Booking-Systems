@@ -39,6 +39,8 @@ import com.lak.moviebooking.showtime.application.ShowtimeManagement;
 import com.lak.moviebooking.showtime.application.ShowtimeSeatMap;
 import com.lak.moviebooking.showtime.application.ShowtimeSeatView;
 import com.lak.moviebooking.showtime.application.ShowtimeView;
+import com.lak.moviebooking.showtime.application.ShowtimePricePreview;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -90,9 +92,37 @@ class JdbcShowtimeManagement implements ShowtimeManagement {
     @Override public List<PriceProfileDetail> findPriceProfiles(UUID cinemaId) {
         String sql=cinemaId==null?"SELECT id,cinema_id,name,effective_from,effective_to,status FROM price_profiles WHERE cinema_id IS NULL ORDER BY effective_from DESC,name":"SELECT id,cinema_id,name,effective_from,effective_to,status FROM price_profiles WHERE cinema_id=? ORDER BY effective_from DESC,name";Object[] args=cinemaId==null?new Object[]{}:new Object[]{cinemaId};return jdbcTemplate.query(sql,(rs,row)->new PriceProfileView(rs.getObject("id",UUID.class),rs.getObject("cinema_id",UUID.class),rs.getString("name"),rs.getObject("effective_from",LocalDate.class),rs.getObject("effective_to",LocalDate.class),rs.getString("status")),args).stream().map(profile->new PriceProfileDetail(profile,rules(profile.id()))).toList();
     }
+    @Override @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<PriceProfileDetail> findPricingCatalog(UUID cinemaId) {
+        return java.util.stream.Stream.concat(findPriceProfiles(cinemaId).stream(), findPriceProfiles(null).stream()).toList();
+    }
+
+    @Override @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ShowtimePricePreview previewPrices(ShowtimeCreateCommand command) {
+        validateShowtime(command);
+        var movie = movieCatalogQuery.findMovie(command.movieId());
+        if ("ARCHIVED".equals(movie.status())) throw ApplicationException.businessRule("MOVIE_ARCHIVED", "Movie is archived");
+        var auditorium = cinemaShowtimeQuery.findAuditorium(command.auditoriumId());
+        var seats = cinemaShowtimeQuery.findSeats(command.auditoriumId());
+        if (seats.isEmpty()) throw ApplicationException.businessRule("EMPTY_AUDITORIUM", "Auditorium has no seats");
+        var prices = resolvePrices(auditorium, seats, command.startAt(), command.priceOverrides() == null ? Map.of() : command.priceOverrides());
+        return new ShowtimePricePreview(command.startAt().plusSeconds((long) (movie.durationMinutes() + auditorium.cleanupMinutes()) * 60),
+                command.startAt().minusSeconds(300), prices.values().stream().sorted(java.util.Comparator.comparing(ResolvedPrice::seatType))
+                .map(price -> new ShowtimePricePreview.Price(price.seatType(), price.amount(), price.source())).toList());
+    }
+
+    private void validateShowtime(ShowtimeCreateCommand command) {
+        if (command.startAt() == null || command.startAt().isBefore(clock.instant().plusSeconds(300)))
+            throw ApplicationException.businessRule("INVALID_SHOWTIME_START", "Showtime must start at least five minutes in the future");
+        if (command.priceOverrides() != null && command.priceOverrides().entrySet().stream().anyMatch(entry ->
+                !Set.of("STANDARD", "VIP", "COUPLE").contains(entry.getKey()) || entry.getValue() == null || entry.getValue() <= 0))
+            throw ApplicationException.businessRule("INVALID_SHOWTIME_OVERRIDE", "Price overrides must use supported seat types and positive integer amounts");
+    }
+
     @Override @Transactional public ShowtimeView createShowtime(UUID actorId, ShowtimeCreateCommand command) {
+        validateShowtime(command);
         if (command.startAt()==null || command.startAt().isBefore(clock.instant().plusSeconds(300))) throw ApplicationException.businessRule("INVALID_SHOWTIME_START","Showtime must start at least five minutes in the future");
-        var movie=movieCatalogQuery.findMovieForShowtimeCreation(command.movieId()); AuditoriumForShowtime auditorium=cinemaShowtimeQuery.findAuditorium(command.auditoriumId()); List<SeatForShowtime> seats=cinemaShowtimeQuery.findSeats(command.auditoriumId()); if(seats.isEmpty()) throw ApplicationException.businessRule("EMPTY_AUDITORIUM","Auditorium has no seats");
+        var movie=movieCatalogQuery.findMovieForShowtimeCreation(command.movieId()); AuditoriumForShowtime auditorium=cinemaShowtimeQuery.lockAuditoriumForShowtime(command.auditoriumId()); List<SeatForShowtime> seats=cinemaShowtimeQuery.findSeats(command.auditoriumId()); if(seats.isEmpty()) throw ApplicationException.businessRule("EMPTY_AUDITORIUM","Auditorium has no seats");
         Instant endAt=command.startAt().plusSeconds((long)(movie.durationMinutes()+auditorium.cleanupMinutes())*60); Instant salesCloseAt=command.startAt().minusSeconds(300); Map<String,ResolvedPrice> prices=resolvePrices(auditorium, seats, command.startAt(), command.priceOverrides() == null ? Map.of() : command.priceOverrides()); UUID id=UUID.randomUUID();
         try { jdbcTemplate.update("INSERT INTO showtimes (id,movie_id,auditorium_id,start_at,end_at,sales_close_at,status,created_at,updated_at) VALUES (?,?,?,?,?,?, 'SCHEDULED',?,?)",id,command.movieId(),command.auditoriumId(),atUtc(command.startAt()),atUtc(endAt),atUtc(salesCloseAt),now(),now()); }
         catch (DataIntegrityViolationException exception) { throw ApplicationException.conflict("SHOWTIME_CONFLICT","Auditorium already has an overlapping showtime"); }

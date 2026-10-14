@@ -4,6 +4,7 @@ import { LanguageSwitcher } from './shared/i18n/LanguageSwitcher'
 import { AuthProvider, useAuth } from './features/auth/AuthProvider'
 import { ForgotPasswordPage, LoginPage, RegisterPage, ResetPasswordPage } from './features/auth/AuthPages'
 import { ProtectedRoute } from './features/auth/ProtectedRoute'
+import { AdminCinemaDetailPage } from './features/admin/AdminCinemaPages'
 import { AdminAuditoriumsPage, AdminCinemasPage, AdminMoviesPage } from './features/admin/AdminPages'
 import { AdminPricingPage, AdminShowtimesPage } from './features/admin/AdminShowtimePages'
 import { AdminShell } from './features/admin/AdminShell'
@@ -65,9 +66,10 @@ function App() {
     <Route element={<ProtectedRoute roles={['CINEMA_MANAGER', 'SUPER_ADMIN']} />}>
       <Route element={<AdminShell />}>
         <Route path="/admin" element={<AdminDashboardPage />} />
-        <Route path="/admin/movies" element={<AdminMoviesPage />} />
+        <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/movies" element={<AdminMoviesPage />} /></Route>
         <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/banners" element={<AdminBannersPage />} /></Route>
         <Route path="/admin/cinemas" element={<AdminCinemasPage />} />
+        <Route path="/admin/cinemas/:cinemaId" element={<AdminCinemaDetailPage />} />
         <Route path="/admin/cinemas/:cinemaId/auditoriums" element={<AdminAuditoriumsPage />} />
         <Route path="/admin/showtimes" element={<AdminShowtimesPage />} />
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
@@ -75,7 +77,7 @@ function App() {
         <Route path="/admin/payments" element={<AdminPaymentsPage />} />
         <Route path="/admin/refunds" element={<AdminRefundsPage />} />
         <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/vouchers" element={<AdminVouchersPage />} /></Route>
-        <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/users" element={<AdminUsersPage />} /></Route>
         <Route path="/admin/audit" element={<AdminAuditPage />} />
         <Route path="/admin/reports" element={<AdminReportsPage />} />
       </Route>

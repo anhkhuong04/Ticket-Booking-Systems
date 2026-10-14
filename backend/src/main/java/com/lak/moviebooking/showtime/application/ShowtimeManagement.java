@@ -16,6 +16,8 @@ public interface ShowtimeManagement {
     Optional<UUID> findPriceProfileCinemaId(UUID profileId);
     Optional<UUID> findPriceRuleCinemaId(UUID ruleId);
     List<PriceProfileDetail> findPriceProfiles(UUID cinemaId);
+    List<PriceProfileDetail> findPricingCatalog(UUID cinemaId);
+    ShowtimePricePreview previewPrices(ShowtimeCreateCommand command);
     ShowtimeView createShowtime(UUID actorId, ShowtimeCreateCommand command);
     List<AdminShowtimeView> findAdminShowtimes(UUID cinemaId, LocalDate date);
     UUID findShowtimeCinemaId(UUID showtimeId);

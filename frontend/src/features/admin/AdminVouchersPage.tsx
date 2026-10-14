@@ -100,8 +100,8 @@ export function AdminVouchersPage() {
   const date = (instant: string | null) => instant ? new Intl.DateTimeFormat(i18n.language === 'vi' ? 'vi-VN' : 'en-GB', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(instant)) : '—'
   const applyFilters = (next: URLSearchParams) => { setParams(next); setFilterOpen(false) }
   const pagination = (page: number) => { const next = new URLSearchParams(params); next.set('page', String(page)); setParams(next) }
-  return <main className="space-y-6 p-4 sm:p-6 lg:p-8">
-    <header className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-xl font-bold text-text-primary">{t('adminVouchers')}</h2><p className="mt-1 text-sm text-text-secondary">{t('voucherHint')}</p></div><button onClick={() => open()} className={`${voucherButton} border-primary bg-primary text-white hover:bg-primary-hover`}>{t('voucherCreate')}</button></header>
+  return <main className="admin-page space-y-6">
+    <header className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="admin-page-title">{t('adminVouchers')}</h1><p className="mt-1 text-sm text-text-secondary">{t('voucherHint')}</p></div><button onClick={() => open()} className={`${voucherButton} border-primary bg-primary text-white hover:bg-primary-hover`}>{t('voucherCreate')}</button></header>
     <div className="rounded-xl border border-border bg-surface p-4"><div className="hidden md:block"><Filters key={query} params={params} onApply={applyFilters} /></div><button onClick={() => setFilterOpen(true)} className={`${voucherButton} md:hidden`}>{t('voucherFilters')}</button></div>
     {notice && <p role="status" className="text-sm text-text-secondary">{t(notice)}</p>}
     <section aria-label={t('adminVouchers')} aria-busy={loading} className="rounded-xl border border-border bg-surface">

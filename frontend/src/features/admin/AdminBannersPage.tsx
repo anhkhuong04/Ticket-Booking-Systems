@@ -2,23 +2,23 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
 import { AdminDialog } from './AdminDialog'
+import { ConfirmDialog, LoadingRows } from './AdminUi'
+import { adminError } from './adminErrors'
 import { getAdminMovies, uploadMovieMedia, type AdminMovie, MAX_MOVIE_MEDIA_BYTES } from './adminApi'
 import { archiveBanner, createBanner, getAdminBanners, reorderBanners, updateBanner, type BannerPayload, type HomeBanner } from '../catalog/bannerApi'
 
 type Editor = { banner?: HomeBanner }
 
 function errorMessage(error: unknown, fallback: string) {
-  if (isAxiosError<{ message?: string }>(error)) return error.response?.data?.message ?? fallback
-  return error instanceof Error ? error.message : fallback
+  return isAxiosError(error) ? adminError(error) : fallback
 }
 
 function localInput(value: string | null) {
   if (!value) return ''
-  const date = new Date(value)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(value)).replace(' ', 'T')
 }
 
-function toInstant(value: string) { return value ? new Date(value).toISOString() : null }
+function toInstant(value: string) { return value ? new Date(`${value}:00+07:00`).toISOString() : null }
 
 export function AdminBannersPage() {
   const { t } = useTranslation()
@@ -28,6 +28,7 @@ export function AdminBannersPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [editor, setEditor] = useState<Editor | null>(null)
+  const [archiving, setArchiving] = useState<HomeBanner | null>(null)
   const [imageUrl, setImageUrl] = useState('')
   const [movieId, setMovieId] = useState('')
   const [mediaType, setMediaType] = useState<'IMAGE' | 'VIDEO'>('IMAGE')
@@ -79,9 +80,8 @@ export function AdminBannersPage() {
     finally { setBusy(false) }
   }
   const remove = async (banner: HomeBanner) => {
-    if (!window.confirm(t('bannerArchiveConfirm', { title: banner.movieTitle ?? banner.altText ?? t('bannerPromotion') }))) return
     setBusy(true); setError(null)
-    try { await archiveBanner(banner.id); await load() }
+    try { await archiveBanner(banner.id); setArchiving(null); await load() }
     catch (cause) { setError(errorMessage(cause, t('bannerSaveError'))) }
     finally { setBusy(false) }
   }
@@ -96,10 +96,12 @@ export function AdminBannersPage() {
     finally { setBusy(false) }
   }
 
-  return <main className="mx-auto max-w-7xl p-4 sm:p-6">
-    <header className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-2xl font-bold">{t('adminBanners')}</h1><p className="mt-1 text-sm text-text-secondary">{t('bannerHint')}</p></div><button type="button" className="primary-button" onClick={() => openEditor()}>{t('bannerAdd')}</button></header>
+  return <main className="admin-page space-y-5">
+    <header className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="admin-page-title">{t('adminBanners')}</h1><p className="mt-1 text-sm text-text-secondary">{t('bannerHint')}</p></div><button type="button" className="primary-button" onClick={() => openEditor()}>{t('bannerAdd')}</button></header>
     {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-    {loading ? <div className="mt-6 h-40 animate-pulse rounded-xl bg-slate-200" /> : banners.length === 0 ? <p className="mt-6 rounded-xl border border-border bg-surface p-6 text-text-secondary">{t('bannerEmpty')}</p> : <ul className="mt-6 space-y-3">{banners.map((banner, index) => <li key={banner.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-surface p-4"><img src={banner.imageUrl} alt="" className="h-20 w-36 rounded-lg bg-slate-100 object-cover" /><div className="min-w-0 flex-1"><p className="font-semibold">{banner.movieTitle ?? banner.altText ?? t('bannerPromotion')}</p><p className="text-sm text-text-secondary">{banner.mediaType === 'VIDEO' ? t('bannerVideo') : t('bannerImage')} · {banner.status === 'PUBLISHED' ? t('bannerPublished') : t('bannerDraft')}</p><p className="text-xs text-text-muted">{banner.startsAt ? new Date(banner.startsAt).toLocaleString() : '∞'} – {banner.endsAt ? new Date(banner.endsAt).toLocaleString() : '∞'}</p></div><div className="flex flex-wrap gap-2"><button type="button" className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-50" disabled={busy || index === 0} onClick={() => void move(index, -1)} aria-label={t('bannerMoveUp')}>↑</button><button type="button" className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-50" disabled={busy || index === banners.length - 1} onClick={() => void move(index, 1)} aria-label={t('bannerMoveDown')}>↓</button><button type="button" className="min-h-11 rounded-lg border border-border px-3" onClick={() => openEditor(banner)}>{t('bannerEdit')}</button><button type="button" className="min-h-11 rounded-lg border border-red-200 px-3 text-red-700" disabled={busy} onClick={() => void remove(banner)}>{t('bannerArchive')}</button></div></li>)}</ul>}
+    {loading ? <LoadingRows label={t('processing')} /> : banners.length === 0 ? <p className="mt-6 rounded-xl border border-border bg-surface p-6 text-text-secondary">{t('bannerEmpty')}</p> : <ul className="mt-6 space-y-3">{banners.map((banner, index) => <li key={banner.id} className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-surface p-4"><img src={banner.imageUrl} alt="" className="h-20 w-36 rounded-lg bg-slate-100 object-cover" /><div className="min-w-0 flex-1"><p className="font-semibold">{banner.movieTitle ?? banner.altText ?? t('bannerPromotion')}</p><p className="text-sm text-text-secondary">{banner.mediaType === 'VIDEO' ? t('bannerVideo') : t('bannerImage')} · {banner.status === 'PUBLISHED' ? t('bannerPublished') : t('bannerDraft')}</p><p className="text-xs text-text-muted">{banner.startsAt ? new Date(banner.startsAt).toLocaleString(undefined, { timeZone: 'Asia/Ho_Chi_Minh' }) : '∞'} – {banner.endsAt ? new Date(banner.endsAt).toLocaleString(undefined, { timeZone: 'Asia/Ho_Chi_Minh' }) : '∞'}</p></div><div className="flex flex-wrap gap-2"><button type="button" className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-50" disabled={busy || index === 0} onClick={() => void move(index, -1)} aria-label={t('bannerMoveUp')}>↑</button><button type="button" className="min-h-11 rounded-lg border border-border px-3 disabled:opacity-50" disabled={busy || index === banners.length - 1} onClick={() => void move(index, 1)} aria-label={t('bannerMoveDown')}>↓</button><button type="button" className="min-h-11 rounded-lg border border-border px-3" onClick={() => openEditor(banner)}>{t('bannerEdit')}</button><button type="button" className="min-h-11 rounded-lg border border-red-200 px-3 text-red-700" disabled={busy} onClick={() => { setError(null); setArchiving(banner) }}>{t('bannerArchive')}</button></div></li>)}</ul>}
+    {error && !editor && !archiving && <button className="secondary-button" onClick={() => void load()}>{t('retry', { defaultValue: 'Thử lại' })}</button>}
+    {archiving && <ConfirmDialog title={t('bannerArchiveConfirm', { title: archiving.movieTitle ?? archiving.altText ?? t('bannerPromotion') })} busy={busy} error={error} onCancel={() => setArchiving(null)} onConfirm={() => void remove(archiving)}><p>{t('bannerHint')}</p></ConfirmDialog>}
     {editor && <AdminDialog title={editor.banner ? t('bannerEdit') : t('bannerAdd')} onClose={() => { if (!busy) setEditor(null) }}><form onSubmit={(event) => void save(event)} className="space-y-4">
       <label className="block text-sm font-semibold">{t('movies')}<select name="movieId" required={mediaType === 'VIDEO'} value={movieId} onChange={(event) => setMovieId(event.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3"><option value="">{t('bannerNoMovie')}</option>{movies.map((movie) => <option key={movie.id} value={movie.id}>{movie.title}</option>)}</select></label>
       {!movieId && mediaType === 'IMAGE' && <label className="block text-sm font-semibold">{t('bannerAltText')}<input name="altText" required maxLength={255} defaultValue={editor.banner?.altText ?? ''} className="mt-1 min-h-11 w-full rounded-lg border border-border bg-surface px-3" /></label>}

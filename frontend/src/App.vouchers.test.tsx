@@ -28,9 +28,11 @@ it('rejects a manager opening the actual voucher route', () => {
   expect(screen.queryByText('Voucher page content')).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Vouchers' })).not.toBeInTheDocument()
 })
-it('hides the voucher navigation item from managers', () => {
+it('shows only branch operations and hides system administration from managers', () => {
   auth.roles = ['CINEMA_MANAGER']
   render(<MemoryRouter><AdminShell /></MemoryRouter>)
-  expect(screen.getByRole('link', { name: 'Movies' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Showtimes' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Movies' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Users' })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Vouchers' })).not.toBeInTheDocument()
 })

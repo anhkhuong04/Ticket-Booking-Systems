@@ -304,7 +304,9 @@ Mục tiêu:
 | `surface` | `#FFFFFF` | Card, modal, header |
 | `text-primary` | `#0F172A` | Heading, main content |
 | `text-secondary` | `#475569` | Supporting content |
-| `text-muted` | `#94A3B8` | Metadata, placeholder |
+| `text-muted` | `#64748B` | Metadata, placeholder có contrast trên nền trắng/sáng |
+| `primary-text` | `#BE123C` | Chữ brand trên nền primary-soft |
+| `control-border` | `#64748B` | Viền nhận diện input/select |
 | `border` | `#E2E8F0` | Border |
 | `success` | `#16A34A` | Success |
 | `warning` | `#D97706` | Warning |
@@ -1353,6 +1355,10 @@ Cinema detail:
 - address;
 - auditorium list;
 - operational status.
+
+LAK-211: route `/admin/cinemas/:cinemaId` có tab Tổng quan/Phòng & ghế/Nhân sự. Tổng quan hiển thị trạng thái, địa chỉ, scope manager, số phòng/ghế/nhân viên; manager không đi qua mục Tài khoản quản trị hệ thống. Nhân sự có tìm kiếm/status/position và phân trang, form mã bất biến/tên/vị trí/ngày vào làm/status; thay trạng thái phải xác nhận, conflict phải tải bản mới trước khi lưu lại. Nhân viên không có trường email đăng nhập/password/role. Tạo rạp bởi SA yêu cầu thông tin manager và mật khẩu khởi tạo; không hiển thị lại password trong kết quả. Chi nhánh legacy thiếu manager phải có nhãn rõ và chỉ SA được bổ sung.
+
+Mọi trang quản trị dùng header/gutter chung (16px mobile, 24px tablet, 32px desktop), h1 28–32px; bảng 14px, padding ô 12×16px, số tiền căn phải/tabular-nums, trạng thái có chữ và badge theo ý nghĩa. Text-muted dùng #64748B; chữ trên primary-soft dùng primary-text #BE123C. Thông báo lỗi an toàn có retry; filter/page nằm trên URL; menu mobile/dialog giữ focus, Escape, trả focus và khóa cuộn nền.
 
 ---
 

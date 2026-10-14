@@ -1538,6 +1538,14 @@ Create/edit dùng page hoặc large modal/drawer tùy complexity; không dùng m
 
 # 26. A03 — Cinema Management
 
+## Mở rộng chi nhánh — 2026-10-14
+
+- Card có tỉnh/thành, trạng thái bằng chữ, số phòng và **Xem chi nhánh**. Phân trang 12 card; filter q/city/status/page trên URL. Mobile dùng drawer bộ lọc.
+- `/admin/cinemas/:cinemaId`: tên/địa chỉ rạp, liên kết về danh sách; ba mục **Tổng quan · Phòng & ghế · Nhân viên**, lưu query `tab`.
+- Tổng quan: bốn card số phòng/ghế/nhân viên đang làm/đã nghỉ; thông tin rạp và manager. Một Cinema Manager chỉ quản lý chi nhánh đó; nhân viên không có tài khoản.
+- Form tạo rạp của Super Admin gồm thông tin chi nhánh và manager. Rạp lưu trữ chưa có manager có nút cấp tài khoản; không kích hoạt trước khi có manager. Không có luồng tự đổi manager/gán tài khoản khách hàng.
+- Nhân viên: tìm mã/họ tên, lọc vị trí/trạng thái, phân trang; form mã bất biến, họ tên, vị trí, ngày vào làm, trạng thái. Đổi trạng thái cần xác nhận. Lỗi phiên bản giữ bản nháp, khóa lưu và cho tải bản mới nhất tường minh.
+
 ```text
 ┌──────────────────┬─────────────────────────────────────────────────────────┐
 │ Sidebar          │ Rạp                                   [+ Thêm rạp]     │
@@ -1582,9 +1590,15 @@ Create/edit dùng page hoặc large modal/drawer tùy complexity; không dùng m
 
 Existing showtime/booking safety do backend quyết định; UI phải render restriction.
 
+Cinema Detail và route cũ `/admin/cinemas/:cinemaId/auditoriums` dùng chung editor. Danh sách phòng ở trái trên desktop, cuộn ngang trên mobile. Ghế xếp đúng hàng/số, giữ khoảng trống theo số ghế; sơ đồ cuộn độc lập. Chú giải có chữ/ký hiệu cho thường/VIP/đôi/khóa; ghế có accessible name đầy đủ.
+
+Phòng có suất chiếu hiển thị chỉ xem, không có thao tác sửa/lưu. Phòng chưa có suất cho thêm hàng, khóa/mở khóa và bỏ ghế trong bản nháp; ghế đôi đi theo cặp. Đổi phòng hoặc đi theo liên kết khi có bản nháp phải xác nhận bỏ thay đổi; đóng/reload tab dùng xác nhận của browser. Lỗi lưu chưa xác định kết quả yêu cầu tải lại từ máy chủ trước khi sửa tiếp.
+
 ---
 
 # 28. A05 — Showtime Management
+
+Hai chế độ **Bảng chi tiết** và **Lịch theo phòng** (thẻ sắp theo giờ bắt đầu, không kéo thả); filter cinema/date/room/movie/view trên URL. Form tạo suất có nhãn giá ghi đè cả ba loại ghế và preview từ máy chủ; kết thúc gồm dọn phòng, giá đôi theo mỗi ghế. Preview mất hiệu lực khi sửa form, không giữ giá. Hủy suất dùng dialog xác nhận; khi server báo có ghế ảnh hưởng, giải thích lý do nút bị vô hiệu.
 
 ## Desktop
 
@@ -1643,6 +1657,8 @@ Hãy chọn giờ hoặc phòng khác.
 
 # 29. A06 — Pricing
 
+Bảng giá phân biệt **Hệ thống · dùng chung** và **Chi nhánh**. Manager đọc bảng giá hệ thống, chỉ sửa bảng giá chi nhánh được cấp. Thêm/sửa dùng form đầy đủ; xóa quy tắc/ngừng hiệu lực có xác nhận. Preview chọn phim/phòng/ngày/giờ và ghi đè tùy chọn; kết quả có giá từng loại ghế, nguồn giá và mốc đóng bán/kết thúc do máy chủ tính.
+
 ```text
 ┌──────────────────┬─────────────────────────────────────────────────────────┐
 │ Sidebar          │ Bảng giá                           [+ Price profile]    │
@@ -1687,6 +1703,8 @@ Override showtime phải có badge rõ:
 ```
 
 Booking detail dùng read-focused layout, không editable raw transaction data.
+
+Mã đơn ở Booking, Payment và Refund mở drawer chỉ đọc: phim/rạp/khách hàng, giờ Việt Nam, ghế/giá snapshot, tạm tính/giảm giá/phí/tổng, lịch sử thanh toán/hoàn và trạng thái vé. Không hiện QR, token, signature hoặc payload nhà cung cấp. Mỗi lịch sử tối đa 100 bản ghi gần nhất, có thông báo khi còn thêm; các trang danh sách vẫn tra cứu đầy đủ bằng phân trang.
 
 ---
 

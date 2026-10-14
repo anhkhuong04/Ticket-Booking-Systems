@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import type { Genre, MovieDetail } from '../catalog/catalogApi'
 import { createMovie, MAX_MOVIE_MEDIA_BYTES, updateMovie, uploadMovieMedia, type AdminMovie, type MoviePayload } from './adminApi'
 
@@ -8,6 +8,7 @@ type Props = {
   onSaved: () => void
   onCancel: () => void
   onError: (error: unknown) => void
+  onBusy?: (busy: boolean) => void
 }
 
 type MediaFieldProps = {
@@ -37,13 +38,16 @@ function MovieMediaField({ label, accept, value, busy, kind, onChange, onRemove 
   </fieldset>
 }
 
-export function MovieEditorForm({ movie, genres, onSaved, onCancel, onError }: Props) {
+export function MovieEditorForm({ movie, genres, onSaved, onCancel, onError, onBusy }: Props) {
   const [busy, setBusy] = useState(false)
+  const saving = useRef(false)
+  const changeBusy = (value: boolean) => { saving.current = value; setBusy(value); onBusy?.(value) }
   const [posterUrl, setPosterUrl] = useState<string | null>(movie?.posterUrl ?? null)
   const [trailerUrl, setTrailerUrl] = useState<string | null>(movie?.trailerUrl ?? null)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (saving.current) return
     const data = new FormData(event.currentTarget)
     const payload: MoviePayload = {
       title: String(data.get('title')).trim(),
@@ -59,7 +63,7 @@ export function MovieEditorForm({ movie, genres, onSaved, onCancel, onError }: P
       director: String(data.get('director')).trim() || null,
       castMembers: String(data.get('castMembers')).split('\n').map((name) => name.trim()).filter(Boolean),
     }
-    setBusy(true)
+    changeBusy(true)
     try {
       if (movie) await updateMovie(movie.id, payload)
       else await createMovie(payload)
@@ -67,11 +71,12 @@ export function MovieEditorForm({ movie, genres, onSaved, onCancel, onError }: P
     } catch (error) {
       onError(error)
     } finally {
-      setBusy(false)
+      changeBusy(false)
     }
   }
 
   const upload = async (kind: 'poster' | 'trailer', event: ChangeEvent<HTMLInputElement>) => {
+    if (saving.current) return
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file) return
@@ -79,7 +84,7 @@ export function MovieEditorForm({ movie, genres, onSaved, onCancel, onError }: P
       onError(new Error('Tệp vượt quá giới hạn 3 MB.'))
       return
     }
-    setBusy(true)
+    changeBusy(true)
     try {
       const url = await uploadMovieMedia(file)
       if (kind === 'poster') setPosterUrl(url)
@@ -87,12 +92,12 @@ export function MovieEditorForm({ movie, genres, onSaved, onCancel, onError }: P
     } catch (error) {
       onError(error)
     } finally {
-      setBusy(false)
+      changeBusy(false)
     }
   }
 
   return <form key={movie?.id ?? 'new'} onSubmit={submit}>
-    <div className="space-y-3">
+    <fieldset disabled={busy} className="space-y-3">
       <label className="block text-sm">Tên phim<input required name="title" maxLength={255} defaultValue={movie?.title} className="control mt-1" /></label>
       <label className="block text-sm">Mô tả<textarea name="description" defaultValue={movie?.description ?? ''} className="control mt-1 min-h-24" /></label>
       <div className="grid grid-cols-2 gap-3">
@@ -108,6 +113,6 @@ export function MovieEditorForm({ movie, genres, onSaved, onCancel, onError }: P
       <MovieMediaField label="Trailer" kind="trailer" accept="video/mp4,video/webm" value={trailerUrl} busy={busy} onChange={upload} onRemove={() => setTrailerUrl(null)} />
       <fieldset><legend className="text-sm font-medium">Thể loại</legend><div className="mt-2 grid grid-cols-2 gap-2">{genres.map((genre) => <label key={genre.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="genreIds" value={genre.id} defaultChecked={movie?.genres.includes(genre.name)} />{genre.name}</label>)}</div></fieldset>
       <div className="flex gap-3"><button disabled={busy} className="primary-button flex-1">{busy ? 'Đang lưu…' : movie ? 'Lưu thay đổi' : 'Thêm phim'}</button>{movie && <button type="button" onClick={onCancel} className="secondary-button">Hủy</button>}</div>
-    </div>
+    </fieldset>
   </form>
 }

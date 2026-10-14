@@ -13,6 +13,22 @@ export type PriceProfile = { id: string; cinemaId: string | null; name: string; 
 export type PriceProfileDetail = { profile: PriceProfile; rules: PriceRule[] }
 
 export async function getAdminMovies() { return (await apiClient.get<AdminMovie[]>('/api/admin/movies')).data }
+export type SchedulingMovie = Pick<AdminMovie, 'id' | 'title' | 'durationMinutes' | 'status'>
+export async function getSchedulingMovies(signal?: AbortSignal) {
+  const result: SchedulingMovie[] = []
+  let page = 0
+  for (;;) {
+    const { data } = await apiClient.get<AdminResult<SchedulingMovie>>('/api/admin/showtimes/movies', { params: { page, size: 100 }, signal })
+    result.push(...data.content)
+    if (++page >= data.totalPages) return result
+  }
+}
+export type AdminResult<T> = { content: T[]; page: number; size: number; totalElements: number; totalPages: number }
+export type OperationKind = 'bookings' | 'payments' | 'refunds' | 'users'
+export type OperationRow = AdminBookingRow | AdminPaymentRow | AdminRefundRow | AdminUserRow
+export async function searchOperations(kind: OperationKind, params: Record<string, string>, signal?: AbortSignal) {
+  return (await apiClient.get<AdminResult<OperationRow>>(`/api/admin/${kind}/search`, { params, signal })).data
+}
 export async function createMovie(payload: MoviePayload) { return (await apiClient.post<MovieDetail>('/api/admin/movies', payload)).data }
 export async function updateMovie(id: string, payload: MoviePayload) { return (await apiClient.put<MovieDetail>(`/api/admin/movies/${id}`, payload)).data }
 export async function archiveMovie(id: string) { await apiClient.delete(`/api/admin/movies/${id}`) }
@@ -50,17 +66,20 @@ export async function uploadMovieMedia(file: File) {
   return body.secureUrl
 }
 export async function getAdminCinemas() { return (await apiClient.get<CinemaAdmin[]>('/api/admin/cinemas')).data }
-export async function createCinema(payload: Omit<CinemaAdmin, 'id' | 'auditoriumCount'>) { return (await apiClient.post('/api/admin/cinemas', payload)).data }
+export async function createCinema(payload: Omit<CinemaAdmin, 'id' | 'auditoriumCount'> & { manager: import('./branchApi').ManagerCommand }) { return (await apiClient.post<CinemaAdmin>('/api/admin/cinemas', payload)).data }
 export async function deactivateCinema(id: string) { await apiClient.delete(`/api/admin/cinemas/${id}`) }
 export async function getAuditoriums(cinemaId: string) { return (await apiClient.get<Auditorium[]>(`/api/admin/cinemas/${cinemaId}/auditoriums`)).data }
 export async function createAuditorium(cinemaId: string, payload: Omit<Auditorium, 'id' | 'cinemaId'>) { return (await apiClient.post<Auditorium>(`/api/admin/cinemas/${cinemaId}/auditoriums`, payload)).data }
 export async function deactivateAuditorium(id: string) { await apiClient.delete(`/api/admin/auditoriums/${id}`) }
 export async function getSeats(auditoriumId: string) { return (await apiClient.get<Seat[]>(`/api/admin/auditoriums/${auditoriumId}/seats`)).data }
 export async function saveSeats(auditoriumId: string, seats: Seat[]) { return (await apiClient.put<Seat[]>(`/api/admin/auditoriums/${auditoriumId}/seats`, seats)).data }
-export async function getAdminShowtimes(cinemaId: string, date: string) { return (await apiClient.get<AdminShowtime[]>('/api/admin/showtimes', { params: { cinemaId, date } })).data }
+export async function getAdminShowtimes(cinemaId: string, date: string, signal?: AbortSignal) { return (await apiClient.get<AdminShowtime[]>('/api/admin/showtimes', { params: { cinemaId, date }, signal })).data }
 export async function createShowtime(payload: { movieId: string; auditoriumId: string; startAt: string; priceOverrides: Record<string, number> }) { return (await apiClient.post<AdminShowtime>('/api/admin/showtimes', payload)).data }
 export async function cancelShowtime(showtimeId: string) { return (await apiClient.delete<AdminShowtime>(`/api/admin/showtimes/${showtimeId}`)).data }
 export async function getPriceProfiles(cinemaId?: string) { return (await apiClient.get<PriceProfileDetail[]>('/api/admin/price-profiles', { params: { cinemaId } })).data }
+export async function getPricingCatalog(cinemaId: string, signal?: AbortSignal) { return (await apiClient.get<PriceProfileDetail[]>('/api/admin/pricing-catalog', { params: { cinemaId }, signal })).data }
+export type ShowtimePricePreview = { endAt: string; salesCloseAt: string; prices: { seatType: string; amount: number; source: string }[] }
+export async function previewShowtime(payload: Parameters<typeof createShowtime>[0]) { return (await apiClient.post<ShowtimePricePreview>('/api/admin/showtimes/preview', payload)).data }
 export async function createPriceProfile(payload: Omit<PriceProfile, 'id'>) { return (await apiClient.post<PriceProfile>('/api/admin/price-profiles', payload)).data }
 export async function updatePriceProfile(id: string, payload: Omit<PriceProfile, 'id'>) { return (await apiClient.put<PriceProfile>(`/api/admin/price-profiles/${id}`, payload)).data }
 export async function deactivatePriceProfile(id: string) { await apiClient.delete(`/api/admin/price-profiles/${id}`) }

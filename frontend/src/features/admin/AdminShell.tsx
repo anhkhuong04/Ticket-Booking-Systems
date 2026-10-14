@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useDialogFocus } from './useDialogFocus'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
   Building2,
@@ -38,7 +39,7 @@ type AdminNavItem = {
 
 const navItems: AdminNavItem[] = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/admin/movies', label: 'movies', icon: Clapperboard },
+  { to: '/admin/movies', label: 'movies', icon: Clapperboard, superAdminOnly: true },
   { to: '/admin/banners', label: 'adminBanners', icon: Images, superAdminOnly: true },
   { to: '/admin/cinemas', label: 'adminCinemas', icon: Building2 },
   { to: '/admin/showtimes', label: 'adminShowtimes', icon: CalendarDays },
@@ -47,7 +48,7 @@ const navItems: AdminNavItem[] = [
   { to: '/admin/payments', label: 'adminPayments', icon: CreditCard },
   { to: '/admin/refunds', label: 'adminRefunds', icon: ReceiptText },
   { to: '/admin/vouchers', label: 'adminVouchers', icon: BadgePercent, superAdminOnly: true },
-  { to: '/admin/users', label: 'adminUsers', icon: UsersRound },
+  { to: '/admin/users', label: 'adminUsers', icon: UsersRound, superAdminOnly: true },
   { to: '/admin/audit', label: 'adminAudit', icon: ReceiptText },
   { to: '/admin/reports', label: 'adminReports', icon: BarChart3 },
 ]
@@ -69,7 +70,7 @@ function initials(name: string | undefined): string {
 function getPageTitle(pathname: string): string {
   const exact = pageTitles.get(pathname)
   if (exact) return i18n.t(exact)
-  if (pathname.startsWith('/admin/cinemas/')) return i18n.t('adminSeatMap')
+  if (pathname.startsWith('/admin/cinemas/')) return i18n.t(pathname.endsWith('/auditoriums') ? 'adminSeatMap' : 'adminCinemas')
   return i18n.t('adminTitle')
 }
 
@@ -186,22 +187,19 @@ export function AdminShell() {
   const title = getPageTitle(pathname)
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="admin-shell flex min-h-screen bg-background">
       <Sidebar />
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label={t('adminMenu')}>
-          <button type="button" onClick={() => setMobileOpen(false)} className="absolute inset-0 bg-slate-950/30" aria-label={t('adminCloseMenu')} />
-          <div className="relative h-full"><Sidebar mobile onClose={() => setMobileOpen(false)} /></div>
-        </div>
+        <MobileNavigation onClose={() => setMobileOpen(false)} />
       )}
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
-          <div className="flex min-h-[72px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+          <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:min-h-[72px] sm:px-6 lg:px-8">
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" onClick={() => setMobileOpen(true)} className="grid size-11 shrink-0 place-items-center rounded-xl border border-border text-text-secondary hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary lg:hidden" aria-label={t('adminOpenMenu')}><Menu size={20} aria-hidden="true" /></button>
               <div className="min-w-0">
                 <p className="hidden text-xs font-medium text-text-muted sm:block">LAK Admin / {title}</p>
-                <h1 className="truncate text-lg font-bold text-text-primary sm:text-xl">{title}</h1>
+                <p className="truncate text-sm font-semibold text-text-primary sm:text-base">{title}</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -214,4 +212,22 @@ export function AdminShell() {
       </div>
     </div>
   )
+}
+
+function MobileNavigation({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
+  const ref = useRef<HTMLDivElement>(null)
+  useDialogFocus(ref, onClose)
+  useEffect(() => {
+    const desktop = window.matchMedia?.('(min-width: 1024px)')
+    if (!desktop) return
+    const changed = () => { if (desktop.matches) onClose() }
+    changed()
+    desktop.addEventListener('change', changed)
+    return () => desktop.removeEventListener('change', changed)
+  }, [onClose])
+  return <div className="fixed inset-0 z-50 lg:hidden">
+    <button type="button" onClick={onClose} className="absolute inset-0 bg-slate-950/30" tabIndex={-1} aria-label={t('adminCloseMenu')} />
+    <div ref={ref} tabIndex={-1} className="relative h-full w-fit" role="dialog" aria-modal="true" aria-label={t('adminMenu')}><Sidebar mobile onClose={onClose} /></div>
+  </div>
 }

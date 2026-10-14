@@ -113,6 +113,8 @@ flowchart TB
 
 Nhân viên và quản lý phải được gán phạm vi bằng `staff_cinema_assignments`. Kiểm tra phân quyền phải thực hiện tại backend, không dựa vào việc ẩn chức năng ở frontend.
 
+**Contract chi nhánh chốt ngày 2026-10-14:** mỗi chi nhánh có một tài khoản `CINEMA_MANAGER` chuyên biệt, chỉ mang role này và chỉ có scope của chi nhánh đó. `cinema_managers` đăng ký tài khoản quản lý, unique theo cả rạp và user, FK tới assignment tương ứng. Trigger khóa user/rạp để chặn scope thứ hai, manager thứ hai và đường vòng cấp role sau assignment cho rạp đã đăng ký. Nhân viên còn lại là hồ sơ `cinema_staff`, không tạo `users`, mật khẩu hay quyền đăng nhập. Role `TICKET_STAFF` giữ tương thích cho luồng soát vé hiện hữu; seed mới không cấp tài khoản role này. Giai đoạn đầu cung cấp schema và dữ liệu; API/UI tạo rạp sau này phải tạo/gán manager trong cùng transaction trước khi đưa rạp vào vận hành. Migration không tự cấp tài khoản hoặc thay quyền người dùng cũ.
+
 ---
 
 ## 6. Luồng nghiệp vụ cốt lõi
@@ -314,6 +316,7 @@ VALID → CANCELLED
 | `roles` | `id`, `code`, `name` | Role code unique |
 | `user_roles` | `user_id`, `role_id` | Primary key ghép |
 | `staff_cinema_assignments` | `user_id`, `cinema_id` | Giới hạn quyền theo chi nhánh |
+| `cinema_managers` | `cinema_id`, `user_id`, `assigned_at` | PK rạp, unique user, FK ghép tới assignment; tài khoản quản lý duy nhất của rạp |
 | `refresh_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `revoked_at` | Không lưu token thô |
 | `password_reset_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `used_at` | Token dùng một lần |
 
@@ -328,6 +331,9 @@ VALID → CANCELLED
 | `cinemas` | `id`, `name`, `address`, `city`, `timezone`, `status` | Timezone mặc định `Asia/Ho_Chi_Minh` |
 | `auditoriums` | `id`, `cinema_id`, `name`, `screen_format`, `cleanup_minutes`, `status` | Unique `(cinema_id, name)` |
 | `seats` | `id`, `auditorium_id`, `row_label`, `seat_number`, `seat_type`, `pair_key`, `status` | Unique vị trí trong phòng |
+| `cinema_staff` | `id`, `cinema_id`, `employee_code`, `full_name`, `position`, `status`, `joined_on` | Hồ sơ không đăng nhập; mã nhân viên unique; vị trí BOX_OFFICE/TICKET_ATTENDANT/PROJECTIONIST/CUSTOMER_SERVICE; ACTIVE/INACTIVE |
+
+Seed local dùng 34 chi nhánh hư cấu tương ứng 34 tỉnh/thành, 3 phòng/chi nhánh, 80 ghế/phòng; xem [hướng dẫn seed](local-demo-seed.md). Không sinh payment thành công/vé/doanh thu bằng SQL; các dữ liệu giao dịch phải qua luồng sandbox đã xác minh.
 
 ### 9.4. Suất chiếu và giá
 

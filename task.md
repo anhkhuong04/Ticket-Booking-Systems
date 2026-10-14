@@ -30,8 +30,25 @@
 | [x] | LAK-089, 090, 091, 092, 093 | Hủy suất/refund toàn booking, UI refund, vận hành admin; dashboard summary/daily/top movies/alerts. Reports chi tiết bổ sung tại LAK-200.8–200.10. |
 | [x] | LAK-200.0–200.10 | Voucher theo phim/rạp, preview/quota lifecycle, audit theo scope và báo cáo/CSV đầy đủ filter. LAK-200.11 đang nghiệm thu bên dưới. |
 | [x] | LAK-101 | `RevenueJourneyE2EIT` kiểm thử hành trình qua API; frontend có test component. Chưa có bằng chứng browser E2E đầy đủ. |
+| [x] | LAK-210.0 | Nền manager/nhân viên và seed 34 tỉnh/thành; có phòng/ghế, lịch chiếu/giá/voucher và tài khoản demo; giữ dữ liệu lịch sử khi nâng cấp. |
 
 Source còn có customer profile/billing, movie credits, i18n Việt/Anh và home banner có version/soft archive (migration đến V23); đây là phần bổ sung ngoài danh sách task cũ.
+
+## Cinema Detail + Staff Management — phạm vi mới 2026-10-14
+
+**Contract đã chốt:** mỗi chi nhánh có một tài khoản Cinema Manager, chỉ quản lý chi nhánh đó. Nhân viên khác chỉ có hồ sơ nhân sự, không cấp tài khoản đăng nhập.
+
+### LAK-210.0 — Nền dữ liệu và seed 34 chi nhánh
+
+- [x] Migration V28: `cinema_staff` tách identity; `cinema_managers` PK/unique/FK assignment, chặn thêm scope/manager/role trái contract, có khóa cho ghi đồng thời.
+- [x] Thay bộ 85 rạp bằng manifest 34 tỉnh/thành; mỗi rạp 3 phòng × 80 ghế, một manager và 4 nhân viên. Bổ sung admin/khách demo, giá/voucher, lịch chiếu trên mọi chi nhánh; password BCrypt và seed chỉ chạy local.
+- [x] Nâng dữ liệu cũ an toàn, giữ UUID/lịch sử/snapshot/chỉnh sửa; trùng identity hoặc role/scope mâu thuẫn rollback, không tự nâng quyền. Rạp mẫu dư có tham chiếu giữ INACTIVE; rạp tùy biến giữ nguyên. Nhận diện thêm ba rạp mẫu đời đầu bằng UUID và toàn bộ thông tin gốc.
+- [x] Kiểm tra seed mới/chạy lại/nâng cấp/cross-scope/lock/collision và concurrency; áp local, đối chiếu lịch sử và kiểm tra khởi động lại.
+- **Kết quả:** root `scripts/dev.ps1 verify` exit 0: BE **59 unit + 172 integration + 24 concurrency = 255**, FE **84 test/30 file**, lint/typecheck/build đạt. Sau bổ sung manifest ba rạp đời đầu, chạy lại 3 unit và 2 IT (seed trống/idempotency + nâng dữ liệu cũ), `package failsafe:integration-test@default failsafe:verify@default` exit 0. Còn 8 lint warning và warning bundle 703 kB đã có sẵn.
+- **Local thực tế:** 34 rạp ACTIVE/34 tỉnh thành, 34 manager/34 scope, 136 hồ sơ không đăng nhập. Giữ 3 rạp mẫu có lịch sử ở INACTIVE (37 dòng rạp tổng cộng); 102 phòng/8.160 ghế của bộ seed mới, ngoài 9 phòng/720 ghế lịch sử. Migration V27→V28 đạt; 8 bảng giao dịch/audit giữ nguyên count/fingerprint trước và sau nâng cấp. Khởi động lại lần cuối: 27 bảng danh mục/identity/nhân sự/giá/snapshot/voucher/lịch sử giữ nguyên count/fingerprint.
+- **HTTP smoke:** public 34 rạp/34 tỉnh thành; admin thấy 34 active + 3 archived; manager Hà Nội thấy đúng 1 rạp/3 phòng, truy cập TP.HCM trả 403; khách vào admin trả 403. Backend 8081 và frontend 5173 HTTP 200. Không tạo booking/payment SUCCESS/ticket giả; báo cáo giao dịch phát sinh từ luồng sandbox.
+- **Evidence local (Git ignored):** `.superpowers/sdd/task-p0/branch-seed-full.log`, `branch-seed-final-targeted.log`, `branch-seed-history-before.txt`/`branch-seed-history-after.txt`, `branch-seed-rerun-before.txt`/`branch-seed-rerun-after.txt`, `branch-seed-http-smoke.json`.
+- **Hướng dẫn/dữ liệu giả định:** `docs/BE/local-demo-seed.md`; contract trong `docs/BE/design-systems.md`. UI/API Cinema Detail tổng hợp, danh sách/CRUD nhân viên, cấp/thay manager và lifecycle tạo rạp theo contract sẽ triển khai ở giai đoạn tiếp theo.
 
 ## Các task MVP còn mở
 

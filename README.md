@@ -28,6 +28,8 @@ Frontend gọi REST API của backend Spring Boot theo kiến trúc modular mono
 
 PostgreSQL lưu tài khoản, phim, rạp/phòng/ghế, suất chiếu/giá, giữ ghế, booking, thanh toán, hoàn tiền và vé. Flyway tự chạy migration từ [`backend/src/main/resources/db/migration`](backend/src/main/resources/db/migration) khi backend khởi động; JPA kiểm tra schema bằng `ddl-auto: validate`. Dữ liệu demo chỉ được tạo ở profile `local` khi `DEMO_SEED_ENABLED=true`.
 
+Bộ [seed local](docs/BE/local-demo-seed.md) cung cấp **34 chi nhánh / 102 phòng / 8.160 ghế**, 34 tài khoản manager theo chi nhánh và 136 hồ sơ nhân viên không đăng nhập. Có admin/khách demo, phim, giá, lịch chiếu và voucher; lịch sử giao dịch cũ được bảo toàn khi nâng từ bộ 85 rạp.
+
 ## API/Swagger
 
 REST API có tiền tố `/api`. Một số nhóm endpoint: `/api/auth`, `/api/movies`, `/api/showtimes`, `/api/seat-holds`, `/api/bookings`, `/api/payments`, `/api/tickets` và `/api/admin`. Kiểm tra sức khỏe tại <http://localhost:8080/api/health>; hợp đồng API được mô tả trong [tài liệu backend](docs/BE/design-systems.md). Dự án hiện chưa cấu hình OpenAPI/Swagger UI.

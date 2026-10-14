@@ -13,3 +13,4 @@ logging:
 app:
   demo-seed:
     enabled: ${DEMO_SEED_ENABLED:true}
+    manager-password: ${DEMO_MANAGER_PASSWORD:local-manager-demo-2026}

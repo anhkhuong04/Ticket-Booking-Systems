@@ -43,6 +43,9 @@ class ReportExportIT extends ReportingTestSupport {
                 .andExpect(header().string("Cache-Control","no-store")).andReturn().getResponse();
         assertThat(response.getContentAsByteArray()).startsWith((byte)0xef,(byte)0xbb,(byte)0xbf);
         String csv=new String(response.getContentAsByteArray(),StandardCharsets.UTF_8);
+        var artifactDirectory=java.nio.file.Path.of("target","acceptance");
+        java.nio.file.Files.createDirectories(artifactDirectory);
+        java.nio.file.Files.write(artifactDirectory.resolve("report-security.csv"),response.getContentAsByteArray());
         assertThat(csv).contains(a.showtimeId().toString(),b.showtimeId().toString(),"\"'=Phim Việt, \"\"vé\"\"\nDòng hai\"",",0,100000,-100000,")
                 .doesNotContain(other.showtimeId().toString(),"email","usageCount","signature");
         assertThat(jdbc.queryForObject("SELECT metadata->>'count' FROM audit_logs WHERE action='REPORT_EXPORTED'",String.class)).isEqualTo("2");

@@ -65,6 +65,8 @@ Trên macOS/Linux, thay lệnh PowerShell bằng `cp .env.example .env`, `docker
 
 ## Testing
 
+Nghiệm thu voucher/audit/reporting, các artifact CSV và checklist browser/spreadsheet được mô tả tại [LAK-200.11 acceptance](docs/BE/voucher-audit-reporting-acceptance.md). Sau bộ verify, chạy `python .\scripts\verify-acceptance-csv.py` để kiểm tra độc lập ba CSV response HTTP do fixtures tạo tại `backend/target/acceptance/`.
+
 ```powershell
 .\scripts\dev.ps1 verify
 ```

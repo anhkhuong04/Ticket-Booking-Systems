@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -53,6 +55,127 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
     @Autowired private SeatHoldManagement seatHolds;
     @Autowired private PaymentManagement payments;
     @Autowired private RefundManagement refunds;
+
+    @Test
+    void scopedVoucherJourneyRetainsFinancialHistoryThroughRetryRefundAuditAndCsv() throws Exception {
+        Customer customer=registerLoginAndRefresh("voucher-customer");
+        Customer admin=superAdmin();
+        Fixture own=adminFixture(admin), other=adminFixture(admin);
+        String manager=managerToken(own.cinemaId());
+        JsonNode voucher=postJson("/api/admin/vouchers",admin.accessToken(),null,"""
+                {"code":" journey20 ","discountType":"FIXED","discountValue":20000,"minOrderAmount":0,
+                 "usageLimit":1,"perUserLimit":1,"status":"ACTIVE","movieIds":["%s"],"cinemaIds":["%s"],
+                 "startsAt":"%s","endsAt":"%s"}
+                """.formatted(own.movieId(),own.cinemaId(),Instant.now().minusSeconds(60),Instant.now().plusSeconds(172800)),200);
+        UUID voucherId=UUID.fromString(voucher.path("id").asText());
+        JsonNode hold=postJson("/api/seat-holds",customer.accessToken(),"voucher-hold","""
+                {"showtimeId":"%s","showtimeSeatIds":["%s"]}
+                """.formatted(own.showtimeId(),own.showtimeSeatId()),201);
+        JsonNode preview=postJson("/api/bookings/voucher-preview",customer.accessToken(),null,
+                "{\"holdId\":\"%s\",\"voucherCode\":\"journey20\"}".formatted(hold.path("id").asText()),200);
+        assertThat(preview.path("totalAmount").asLong()).isEqualTo(70000);
+        assertThat(preview.path("discountAmount").asLong()).isEqualTo(20000);
+        assertThat(getJson("/api/seat-holds/"+hold.path("id").asText(),customer.accessToken()).path("expiresAt").asText()).isEqualTo(hold.path("expiresAt").asText());
+        assertThat(getJson("/api/admin/vouchers/"+voucherId,admin.accessToken()).path("usageCount").asInt()).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM voucher_redemptions",Long.class)).isZero();
+        String checkout="{\"holdId\":\"%s\",\"voucherCode\":\"JOURNEY20\"}".formatted(hold.path("id").asText());
+        JsonNode booking=postJson("/api/bookings/checkout",customer.accessToken(),"voucher-checkout",checkout,201);
+        JsonNode replay=postJson("/api/bookings/checkout",customer.accessToken(),"voucher-checkout",checkout,201);
+        assertThat(replay.path("id").asText()).isEqualTo(booking.path("id").asText());
+        UUID bookingId=UUID.fromString(booking.path("id").asText());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM bookings",Long.class)).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM voucher_redemptions WHERE booking_id=?",Long.class,bookingId)).isEqualTo(1);
+        assertThat(getJson("/api/admin/vouchers/"+voucherId,admin.accessToken()).path("usageCount").asInt()).isEqualTo(1);
+        JsonNode payment=createPayment(customer,booking);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tickets WHERE booking_id=?",Long.class,bookingId)).isZero();
+        assertVoucherTotals(manager,own,voucherId,0,0,0,1,0);
+        String event=webhookPayload(payment.path("id").asText(),UUID.randomUUID().toString(),transaction(UUID.fromString(payment.path("id").asText())),70000);
+        sendWebhook(event);sendWebhook(event);
+        assertThat(getJson("/api/bookings/"+booking.path("bookingCode").asText(),customer.accessToken()).path("status").asText()).isEqualTo("PAID");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tickets WHERE booking_id=? AND status='VALID'",Long.class,bookingId)).isEqualTo(1);
+        assertVoucherTotals(manager,own,voucherId,1,70000,0,1,0);
+        JsonNode refund=postJson("/api/bookings/"+bookingId+"/refunds",customer.accessToken(),"voucher-refund","",202);
+        assertThat(postJson("/api/bookings/"+bookingId+"/refunds",customer.accessToken(),"voucher-refund","",202).path("id").asText()).isEqualTo(refund.path("id").asText());
+        assertThat(getJson("/api/admin/vouchers/"+voucherId,admin.accessToken()).path("usageCount").asInt()).isZero();
+        assertThat(refunds.processRequestedRefunds(Instant.now())).isEqualTo(1);
+        assertThat(refunds.processRequestedRefunds(Instant.now())).isZero();
+        assertThat(getJson("/api/refunds/"+refund.path("id").asText(),customer.accessToken()).path("status").asText()).isEqualTo("REFUNDED");
+        assertVoucherTotals(manager,own,voucherId,1,70000,70000,1,1);
+        assertThat(jdbcTemplate.queryForObject("SELECT discount_amount FROM bookings WHERE id=?",Long.class,bookingId)).isEqualTo(20000);
+        assertThat(jdbcTemplate.queryForObject("SELECT restoration_reason FROM voucher_redemptions WHERE booking_id=?",String.class,bookingId)).isEqualTo("REFUND_REQUESTED");
+        assertThat(jdbcTemplate.queryForObject("SELECT request_id FROM audit_logs WHERE action='VOUCHER_REDEEMED' AND entity_id=?",String.class,voucherId)).isEqualTo("voucher-checkout");
+        assertThat(jdbcTemplate.queryForObject("SELECT request_id FROM audit_logs WHERE action='VOUCHER_QUOTA_RESTORED' AND entity_id=?",String.class,voucherId)).isEqualTo("voucher-refund");
+        assertThat(jdbcTemplate.queryForObject("SELECT status FROM tickets WHERE booking_id=?",String.class,bookingId)).isEqualTo("CANCELLED");
+        String report=csv(reportRequest("/api/admin/reports/export",manager,own).param("report","VOUCHERS").param("voucherId",voucherId.toString()),"voucher-journey.csv");
+        assertThat(report).contains("\"JOURNEY20\",1,1,20000,70000,70000,0,1,1\r\n").doesNotContain("usageCount","usageLimit","@example.test");
+        String audit=csv(auditRequest("/api/admin/audit-logs/export",manager,own).param("entityId",voucherId.toString()),"audit-journey.csv");
+        assertThat(audit).contains("VOUCHER_REDEEMED","VOUCHER_QUOTA_RESTORED",voucherId.toString()).doesNotContain("VOUCHER_CREATED","metadata","@example.test");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs WHERE action IN ('REPORT_EXPORTED','AUDIT_EXPORTED') AND request_id='journey-export' AND metadata->>'status'='GENERATED'",Long.class)).isEqualTo(2);
+        mockMvc.perform(auditRequest("/api/admin/audit-logs",manager,own).param("entityId",voucherId.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(2));
+        mockMvc.perform(auditRequest("/api/admin/audit-logs",admin.accessToken(),own).param("entityId",voucherId.toString()).param("action","VOUCHER_CREATED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(0)); // GLOBAL never appears in a cinema filter.
+        mockMvc.perform(get("/api/admin/audit-logs").header("Authorization",bearer(admin.accessToken())).param("from",Instant.now().minusSeconds(3600).toString()).param("to",Instant.now().plusSeconds(60).toString()).param("entityId",voucherId.toString()).param("action","VOUCHER_CREATED"))
+                .andExpect(status().isOk()).andExpect(jsonPath("totalElements").value(1));
+        for(String path:List.of("/api/admin/reports/vouchers","/api/admin/reports/export"))
+            mockMvc.perform(reportRequest(path,manager,other).param("report","VOUCHERS")).andExpect(status().isForbidden()).andExpect(header().doesNotExist("Content-Disposition"));
+        for(String path:List.of("/api/admin/audit-logs","/api/admin/audit-logs/export"))
+            mockMvc.perform(auditRequest(path,manager,other)).andExpect(status().isForbidden()).andExpect(header().doesNotExist("Content-Disposition"));
+        UUID createdAudit=jdbcTemplate.queryForObject("SELECT id FROM audit_logs WHERE action='VOUCHER_CREATED' AND entity_id=?",UUID.class,voucherId);
+        mockMvc.perform(get("/api/admin/audit-logs/"+createdAudit).header("Authorization",bearer(manager))).andExpect(status().isNotFound());
+    }
+
+    private void assertVoucherTotals(String manager,Fixture f,UUID voucher,long paid,long gross,long refunded,long redeemed,long restored) throws Exception {
+        mockMvc.perform(reportRequest("/api/admin/reports/vouchers",manager,f).param("voucherId",voucher.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("totals.paidBookings").value(paid))
+                .andExpect(jsonPath("totals.grossRevenue").value(gross)).andExpect(jsonPath("totals.refundedAmount").value(refunded))
+                .andExpect(jsonPath("totals.netRevenue").value(gross-refunded)).andExpect(jsonPath("totals.discountGranted").value(paid*20000))
+                .andExpect(jsonPath("totals.redemptions").value(redeemed)).andExpect(jsonPath("totals.restorations").value(restored));
+    }
+    private MockHttpServletRequestBuilder reportRequest(String path,String token,Fixture f) {
+        LocalDate date=LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"));
+        return get(path).header("Authorization",bearer(token)).accept("text/csv","application/json")
+                .param("from",date.minusDays(1).toString()).param("to",date.plusDays(1).toString())
+                .param("cinemaId",f.cinemaId().toString()).param("movieId",f.movieId().toString());
+    }
+    private MockHttpServletRequestBuilder auditRequest(String path,String token,Fixture f) {
+        return get(path).header("Authorization",bearer(token)).accept("text/csv","application/json")
+                .param("from",Instant.now().minusSeconds(3600).toString()).param("to",Instant.now().plusSeconds(60).toString()).param("cinemaId",f.cinemaId().toString());
+    }
+    private String csv(MockHttpServletRequestBuilder request,String artifactName) throws Exception {
+        byte[] data=mockMvc.perform(request.header("X-Request-Id","journey-export")).andExpect(status().isOk()).andExpect(header().exists("Content-Disposition"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(data).startsWith((byte)0xef,(byte)0xbb,(byte)0xbf);
+        var output=java.nio.file.Path.of("target","acceptance");
+        java.nio.file.Files.createDirectories(output);
+        java.nio.file.Files.write(output.resolve(artifactName),data);
+        return new String(data,StandardCharsets.UTF_8);
+    }
+    private Customer superAdmin() throws Exception {
+        Customer customer=registerLoginAndRefresh("journey-admin");UUID id=UUID.fromString(customer.id());
+        jdbcTemplate.update("INSERT INTO user_roles(user_id,role_id,assigned_at) SELECT ?,id,now() FROM roles WHERE code='SUPER_ADMIN'",id);
+        return new Customer(customer.id(),accessTokens.issue(id,Set.of("SUPER_ADMIN"),Instant.now()));
+    }
+    private Fixture adminFixture(Customer admin) throws Exception {
+        UUID movie=UUID.fromString(postJson("/api/admin/movies",admin.accessToken(),null,"""
+                {"title":"Journey Movie","durationMinutes":90,"ageRating":"P","releaseDate":"%s","status":"NOW_SHOWING"}
+                """.formatted(LocalDate.now()),200).path("id").asText());
+        UUID cinema=UUID.fromString(postJson("/api/admin/cinemas",admin.accessToken(),null,"""
+                {"name":"Journey Cinema","address":"1 Test Street","city":"HCM","timezone":"Asia/Ho_Chi_Minh","status":"ACTIVE"}
+                """,200).path("id").asText());
+        JsonNode room=postJson("/api/admin/cinemas/"+cinema+"/auditoriums",admin.accessToken(),null,"""
+                {"name":"Journey Room","screenFormat":"2D","cleanupMinutes":0,"status":"ACTIVE"}
+                """,200);
+        mockMvc.perform(put("/api/admin/auditoriums/"+room.path("id").asText()+"/seats").header("Authorization",bearer(admin.accessToken()))
+                .contentType(MediaType.APPLICATION_JSON).content("[{\"rowLabel\":\"A\",\"seatNumber\":1,\"seatType\":\"STANDARD\",\"status\":\"ACTIVE\"}]"))
+                .andExpect(status().isOk());
+        JsonNode show=postJson("/api/admin/showtimes",admin.accessToken(),null,"""
+                {"movieId":"%s","auditoriumId":"%s","startAt":"%s","priceOverrides":{"STANDARD":90000}}
+                """.formatted(movie,room.path("id").asText(),Instant.now().plusSeconds(86400)),200);
+        UUID showId=UUID.fromString(show.path("id").asText());
+        JsonNode seats=getJson("/api/showtimes/"+showId+"/seats",admin.accessToken());
+        return new Fixture(cinema,movie,showId,UUID.fromString(seats.path("seats").get(0).path("id").asText()));
+    }
 
     @Test
     void customerLogsInRefreshesAndCompletesTheRevenueJourneyThroughTicketScan() throws Exception {
@@ -161,6 +284,11 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.bookingStatus").value("PAYMENT_REVIEW"));
         assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tickets WHERE booking_id=?", Integer.class,
                 UUID.fromString(lateBooking.path("id").asText()))).isZero();
+        // A verified late receipt remains a financial fact, never a valid ticket or occupied seat.
+        mockMvc.perform(reportRequest("/api/admin/reports/breakdown",managerToken(conflictFixture.cinemaId()),conflictFixture))
+                .andExpect(status().isOk()).andExpect(jsonPath("totals.grossRevenue").value(90000))
+                .andExpect(jsonPath("totals.bookings").value(1)).andExpect(jsonPath("totals.seatsSold").value(1))
+                .andExpect(jsonPath("totals.soldSeats").value(0));
 
         Fixture refundFixture = fixture();
         JsonNode refundableBooking = paidBooking(owner, refundFixture, "customer-refund");
@@ -246,6 +374,7 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
     private JsonNode postJson(String path, String token, String idempotencyKey, String body, int expectedStatus) throws Exception {
         MockHttpServletRequestBuilder request = post(path)
                 .contentType(MediaType.APPLICATION_JSON)
+                .header("X-Request-Id", idempotencyKey == null ? "journey-request" : idempotencyKey)
                 .content(body);
         if (token != null) request.header("Authorization", bearer(token));
         if (idempotencyKey != null) request.header("Idempotency-Key", idempotencyKey);

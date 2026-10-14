@@ -1,6 +1,6 @@
 # LAK Movie Ticket Booking — Tiến độ và kế hoạch triển khai
 
-> Cập nhật: 2026-10-13. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
+> Cập nhật: 2026-10-14. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
 > Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
 > Đã hoàn tất các task P0 nền và LAK-200.2–200.10 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13. Nghiệm thu tổng thể (104/200.11) còn mở. `[x]` không thay cho nghiệm thu release.
 
@@ -27,7 +27,8 @@
 | [x] | LAK-061, 062, 063, 064 | Checkout idempotent, tổng tiền snapshot, voucher cơ bản, nền phát hành một ticket/booking. |
 | [x] | LAK-070, 071, 072, 073, 074 | Payment sandbox, webhook xác minh/idempotent, deadline/reconciliation, payment result và refund tiền trễ. |
 | [x] | LAK-080, 081, 082, 083 | API vé, vé/lịch sử khách, email/resend, scanner có role/cinema scope. |
-| [x] | LAK-089, 090, 091, 092, 093 | Hủy suất/refund toàn booking, UI refund, vận hành admin; dashboard summary/daily/top movies/alerts. Reports chi tiết chưa có. |
+| [x] | LAK-089, 090, 091, 092, 093 | Hủy suất/refund toàn booking, UI refund, vận hành admin; dashboard summary/daily/top movies/alerts. Reports chi tiết bổ sung tại LAK-200.8–200.10. |
+| [x] | LAK-200.0–200.10 | Voucher theo phim/rạp, preview/quota lifecycle, audit theo scope và báo cáo/CSV đầy đủ filter. LAK-200.11 đang nghiệm thu bên dưới. |
 | [x] | LAK-101 | `RevenueJourneyE2EIT` kiểm thử hành trình qua API; frontend có test component. Chưa có bằng chứng browser E2E đầy đủ. |
 
 Source còn có customer profile/billing, movie credits, i18n Việt/Anh và home banner có version/soft archive (migration đến V23); đây là phần bổ sung ngoài danh sách task cũ.
@@ -45,7 +46,7 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 
 - [ ] **LAK-200 — Hoàn thành các task 200.0–200.11 và đạt nghiệm thu bên dưới.**
 
-> Thực hiện theo AGENTS.md và các skill LAK, test theo rủi ro trước implementation. User đã chọn nhánh riêng tại thư mục hiện tại; quota/quyền/tổng tiền 0 được đưa vào canonical spec trước code, sau đó triển khai P0 và 200.2–200.9 theo yêu cầu.
+> Thực hiện theo AGENTS.md và các skill LAK, test theo rủi ro trước implementation. User đã chọn nhánh riêng tại thư mục hiện tại; quota/quyền/tổng tiền 0 được đưa vào canonical spec trước code, sau đó triển khai P0 và 200.2–200.10 theo yêu cầu.
 
 **Goal:** Admin vận hành voucher an toàn, truy vết thay đổi và phân tích/xuất số liệu đúng payment/refund, đúng phạm vi rạp.
 
@@ -175,13 +176,16 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - **Files:** ReportExport/ReportExportSnapshot/ReportExportController, AuditExport/ExportAudit/JdbcAuditQuery, common CSV/config; CsvExportButton/csvDownload và API/pages/tests; docs BE/FE.
 - **Kiểm tra:** clean verify đạt 55 unit + 163 integration + 22 concurrency; frontend lint/typecheck/82 test/build đạt. Review thêm timeout chỉ dành export; không thay contract timeout API khác. Browser/spreadsheet thực tế thuộc 200.11. Commit `feat: export scoped reports and audit as CSV`.
 
-### LAK-200.11 — Nghiệm thu tích hợp và cập nhật tiến độ (P0)
+### LAK-200.11 — Nghiệm thu tích hợp và cập nhật tiến độ (P0, đang nghiệm thu)
 
 - **Phụ thuộc:** 200.1–200.10. **Files:** mở rộng `backend/src/test/java/com/lak/moviebooking/e2e/RevenueJourneyE2EIT.java` và test frontend liên quan; cập nhật docs/config/README/task khi contract đổi.
-- [ ] Kiểm chứng journey SA tạo mã/phim/rạp → khách preview/checkout retry → quota → verified payment/vé → refund → voucher report → audit/CSV; kiểm tra manager không thể đọc/xuất chéo rạp và unpaid/late payment không bị tính thành vé hợp lệ.
-- [ ] Migration từ database rỗng và bản V23 có dữ liệu voucher/redemption/audit/payment/refund thành công; không sửa facts lịch sử, snapshot booking hoặc log cũ. Test fixture dọn dữ liệu theo schema riêng/TRUNCATE test owner, không tắt trigger ở runtime.
+- [x] `RevenueJourneyE2EIT`: SA tạo phim/rạp/phòng/ghế/suất/voucher qua HTTP → preview không giữ quota/gia hạn → checkout/webhook/refund retry → một redemption/ticket/refund → report/audit/CSV. Scope list/detail/export và requestId được đối chiếu; unpaid/late không có vé VALID. Late SUCCESS vẫn là financial fact theo contract, không là ghế SOLD.
+- [x] `VoucherAuditReportingMigrationIT`: schema rỗng và V23 có đủ voucher/redemption/audit/payment/refund/ticket; so sánh nội dung 17 bảng và snapshot trước/sau, không backfill log cũ; validate checksum, trigger/constraint/index. Fixture dùng schema UUID/TRUNCATE test owner, không tắt trigger.
+- [x] `ReportingAuditJourney.test.tsx`: ghép page/API/CSV adapter thật, thay HTTP/download; Reports → audit/detail, giờ Việt Nam/net âm, keyboard/focus, export đầy đủ filter, JSON lỗi không tải file và retry giữ predicate. Thêm `scripts/verify-acceptance-csv.py` để đọc ba response CSV thực độc lập.
 - [ ] Chạy bộ kiểm tra chung bên dưới; nghiệm thu desktop/mobile, keyboard, input validation, UTC/Việt Nam, CSV mở được bằng spreadsheet và lỗi mạng/retry. Browser E2E thực tế vẫn cần bổ sung khi tool hiện có chưa bao phủ.
 - [ ] Ghi lệnh/kết quả/hạn chế, review diff, chỉ đánh dấu umbrella LAK-200 khi tất cả task đạt; commit `test: cover voucher audit and reporting journeys`.
+- **Đã đạt ngày 2026-10-14:** `.\scripts\dev.ps1 verify` exit 0 — 56 unit + 166 integration + 22 concurrency BE, 84 test FE; lint/typecheck/build đạt. `python scripts/verify-acceptance-csv.py` exit 0, ba artifact đúng encoding/cột/dòng/signed money/allowlist. Bộ test và bằng chứng tự động được commit riêng; checkbox nghiệm thu tổng thể vẫn mở.
+- **Bằng chứng/checklist:** `docs/BE/voucher-audit-reporting-acceptance.md`. Nghiệm thu browser/spreadsheet thực tế đang chờ công cụ: native pipe không có, browser inventory rỗng; đã đề xuất Opera Browser Connector nhưng chưa xác nhận kết nối. Không đánh dấu hoàn tất 200.11/umbrella bằng component test hoặc CSV parser.
 
 ### Kiểm tra bắt buộc khi triển khai
 
@@ -198,7 +202,10 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [ ] **LAK-301 · P3 — Chuyển nhượng vé và scanner offline có đồng bộ.**
 - [ ] **LAK-302 · P3 — Multi-brand chỉ khi có yêu cầu kinh doanh thực tế.**
 
-## Bằng chứng triển khai đến 2026-10-13
+## Bằng chứng triển khai đến 2026-10-14
+
+- LAK-200.11 tự động: root `scripts/dev.ps1 verify` đạt 244 test BE và 84 test FE, exit 0; CSV parser độc lập đạt ba artifact HTTP. E2E có admin CRUD → preview/checkout/webhook/refund retry → report/audit/export, scope và tracing; migration V23 giữ nguyên 17 bảng lịch sử. Chi tiết/checklist tại `docs/BE/voucher-audit-reporting-acceptance.md`.
+- Local UI/health đã chạy ở 5173/8081, cả hai HTTP 200. Computer Use vẫn thiếu native pipe; in-app browser/Chrome không khả dụng và không document session/engine spreadsheet. User đã chọn kết nối công cụ; Opera Browser Connector chưa được xác nhận kết nối. 200.11 và umbrella chưa hoàn tất trước nghiệm thu browser/spreadsheet thực tế.
 
 - Nhánh `feat/p0-voucher-audit-security`; 100/200.0–200.10 đã đạt. 104/200.11 chờ nghiệm thu tổng thể; chưa đánh dấu umbrella LAK-200.
 - Backend cuối đợt CSV: `cmd /c mvnw.cmd clean verify` — 55 unit + 163 integration + 22 concurrency, 0 lỗi/skip. Sau chỉnh sửa cuối, `cmd /c mvnw.cmd "-Dtest=GlobalApiExceptionHandlerTests,ArchitectureTests" test` — 15 test đạt, exit 0. Frontend `npm run lint && npm run typecheck && npm test && npm run build` — 82 test đạt, exit 0; Vitest giới hạn 2 workers. Vite còn warning bundle >500 kB và 8 lint warning cũ.

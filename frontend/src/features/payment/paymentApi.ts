@@ -23,3 +23,16 @@ export async function createPayment(bookingCode: string, provider = 'sandbox'): 
   const response = await apiClient.post<Payment>('/api/payments', { bookingCode, provider })
   return response.data
 }
+
+function simulationPath(paymentId: string): string {
+  return `/api/payments/sandbox/${encodeURIComponent(paymentId)}/simulation`
+}
+
+export async function getSandboxPayment(paymentId: string, signal: AbortSignal): Promise<Payment> {
+  const response = await apiClient.get<Payment>(simulationPath(paymentId), { signal })
+  return response.data
+}
+
+export async function confirmSandboxPayment(paymentId: string): Promise<void> {
+  await apiClient.post(simulationPath(paymentId))
+}

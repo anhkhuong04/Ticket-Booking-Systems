@@ -1,6 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { localizeApiError } from '../../shared/i18n/apiError'
-import { initializeCsrf, login as loginRequest, logout as logoutRequest, refresh, register as registerRequest, type AuthUser } from './authApi'
+import { initializeCsrf, login as loginRequest, logout as logoutRequest, refresh, register as registerRequest, type AuthResponse, type AuthUser } from './authApi'
 import { setAccessToken } from '../../shared/api/apiClient'
 
 type AuthContextValue = {
@@ -14,8 +14,20 @@ function messageFor(error: unknown): string { return localizeApiError(error) }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null); const [ready, setReady] = useState(false)
+  const sessionRestore = useRef<Promise<AuthResponse> | null>(null)
   const accept = useCallback((result: { accessToken: string; user: AuthUser }) => { setAccessToken(result.accessToken); setUser(result.user) }, [])
-  useEffect(() => { void (async () => { try { await initializeCsrf(); accept(await refresh()) } catch { setAccessToken() } finally { setReady(true) } })() }, [accept])
+  useEffect(() => {
+    let active = true
+    const request = sessionRestore.current ??= initializeCsrf().then(refresh)
+    void request.then(
+      (session) => { if (active) accept(session) },
+      () => { if (active) setAccessToken() },
+    ).finally(() => {
+      if (sessionRestore.current === request) sessionRestore.current = null
+      if (active) setReady(true)
+    })
+    return () => { active = false }
+  }, [accept])
   const login = useCallback(async (email: string, password: string) => { try { accept(await loginRequest(email, password)) } catch (error) { throw new Error(messageFor(error)) } }, [accept])
   const register = useCallback(async (fullName: string, email: string, password: string) => { try { accept(await registerRequest(fullName, email, password)) } catch (error) { throw new Error(messageFor(error)) } }, [accept])
   const logout = useCallback(async () => { try { await logoutRequest() } finally { setAccessToken(); setUser(null) } }, [])

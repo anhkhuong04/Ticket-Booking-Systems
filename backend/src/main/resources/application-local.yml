@@ -11,6 +11,9 @@ logging:
     root: ${LOG_LEVEL:INFO}
 
 app:
+  payment:
+    sandbox:
+      simulation-enabled: true
   demo-seed:
     enabled: ${DEMO_SEED_ENABLED:true}
     manager-password: ${DEMO_MANAGER_PASSWORD:local-manager-demo-2026}

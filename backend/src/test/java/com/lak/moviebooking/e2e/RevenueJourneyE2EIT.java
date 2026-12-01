@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -43,6 +44,7 @@ import tools.jackson.databind.ObjectMapper;
  * Focused component tests cover the isolated Redis/WebSocket failure behavior used by this journey.
  */
 @AutoConfigureMockMvc
+@TestPropertySource(properties = "app.payment.sandbox.simulation-enabled=true")
 class RevenueJourneyE2EIT extends AbstractIntegrationTest {
 
     private static final String SANDBOX_SECRET = "local-development-secret-must-be-replaced";
@@ -218,10 +220,43 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
                 """.formatted(booking.path("bookingCode").asText()), 201);
         assertThat(paymentReplay.path("id").asText()).isEqualTo(payment.path("id").asText());
 
-        String webhook = webhookPayload(payment.path("id").asText(), UUID.randomUUID().toString(),
-                transaction(UUID.fromString(payment.path("id").asText())), payment.path("amount").asLong());
-        sendWebhook(webhook);
-        sendWebhook(webhook);
+        String paymentId = payment.path("id").asText();
+        String simulationPath = "/api/payments/sandbox/" + paymentId + "/simulation";
+        assertThat(payment.path("paymentUrl").asText()).endsWith("/payments/sandbox?paymentId=" + paymentId);
+        assertThat(getJson(simulationPath, customer.accessToken()).path("status").asText()).isEqualTo("INITIATED");
+        mockMvc.perform(post(simulationPath)).andExpect(status().isUnauthorized());
+        Customer otherCustomer = registerLoginAndRefresh("journey-other");
+        mockMvc.perform(post(simulationPath).header("Authorization", bearer(otherCustomer.accessToken())))
+                .andExpect(status().isForbidden());
+
+        String webhook = webhookPayload(paymentId, UUID.randomUUID().toString(),
+                transaction(UUID.fromString(paymentId)), payment.path("amount").asLong());
+        mockMvc.perform(post("/api/payments/sandbox/webhook")
+                        .header("X-Payment-Signature", "invalid-signature")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(webhook))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("PAYMENT_SIGNATURE_INVALID"));
+
+        JsonNode pendingStatus = getJson("/api/payments/" + paymentId + "/status", customer.accessToken());
+        assertThat(pendingStatus.path("bookingStatus").asText()).isEqualTo("PENDING_PAYMENT");
+        assertThat(pendingStatus.path("status").asText()).isEqualTo("INITIATED");
+        JsonNode pendingBooking = getJson("/api/me/bookings", customer.accessToken()).get(0);
+        assertThat(pendingBooking.path("ticketCode").asText("")).isEmpty();
+        UUID bookingId = UUID.fromString(booking.path("id").asText());
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tickets WHERE booking_id=?", Long.class, bookingId)).isZero();
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM payment_events WHERE payment_id=?", Long.class,
+                UUID.fromString(paymentId))).isZero();
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mockMvc.perform(post(simulationPath).header("Authorization", bearer(customer.accessToken())))
+                    .andExpect(status().isNoContent());
+        }
+        assertThat(getJson("/api/payments/" + paymentId + "/status", customer.accessToken()).path("status").asText())
+                .isEqualTo("SUCCESS");
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM payment_events WHERE payment_id=?", Long.class,
+                UUID.fromString(paymentId))).isEqualTo(1);
+        assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM tickets WHERE booking_id=?", Long.class, bookingId)).isEqualTo(1);
 
         mockMvc.perform(get("/api/bookings/{bookingCode}", booking.path("bookingCode").asText())
                         .header("Authorization", bearer(customer.accessToken())))
@@ -275,6 +310,9 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
         JsonNode lateBooking = checkout(otherCustomer, secondHold, "late-payment");
         JsonNode latePayment = createPayment(otherCustomer, lateBooking);
         expirePayment(UUID.fromString(lateBooking.path("id").asText()), UUID.fromString(latePayment.path("id").asText()));
+        mockMvc.perform(post("/api/payments/sandbox/{paymentId}/simulation", latePayment.path("id").asText())
+                        .header("Authorization", bearer(otherCustomer.accessToken())))
+                .andExpect(status().isGone());
         assertThat(payments.expireDuePayments(Instant.now())).isEqualTo(1);
         sendWebhook(webhookPayload(latePayment.path("id").asText(), UUID.randomUUID().toString(),
                 transaction(UUID.fromString(latePayment.path("id").asText())), latePayment.path("amount").asLong()));

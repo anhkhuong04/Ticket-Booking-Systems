@@ -25,6 +25,7 @@ import com.lak.moviebooking.payment.application.PaymentProviderRequest;
 import com.lak.moviebooking.payment.application.PaymentRefundAccess;
 import com.lak.moviebooking.payment.application.PaymentView;
 import com.lak.moviebooking.payment.application.RefundablePayment;
+import com.lak.moviebooking.payment.application.SandboxPaymentSimulation;
 import com.lak.moviebooking.showtime.application.ShowtimeSeatInventory;
 import com.lak.moviebooking.ticketing.application.TicketIssuer;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,7 +33,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess {
+class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess, SandboxPaymentSimulation {
 
     private static final String INITIATED = "INITIATED";
     private final JdbcTemplate jdbcTemplate;
@@ -42,6 +43,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess {
     private final OutboxEventWriter outboxEventWriter;
     private final Map<String, PaymentProvider> providers;
     private final PaymentProperties properties;
+    private final SandboxPaymentProvider sandbox;
     private final Clock clock;
 
     JdbcPaymentManagement(
@@ -52,6 +54,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess {
             OutboxEventWriter outboxEventWriter,
             List<PaymentProvider> providers,
             PaymentProperties properties,
+            SandboxPaymentProvider sandbox,
             Clock clock) {
         this.jdbcTemplate = jdbcTemplate;
         this.bookingAccess = bookingAccess;
@@ -61,6 +64,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess {
         this.providers = providers.stream().collect(Collectors.toUnmodifiableMap(
                 provider -> provider.name().toLowerCase(java.util.Locale.ROOT), provider -> provider));
         this.properties = properties;
+        this.sandbox = sandbox;
         this.clock = clock;
     }
 
@@ -97,10 +101,38 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess {
     public PaymentView find(UUID userId, UUID paymentId) {
         PaymentRow payment = payment(paymentId, false);
         PaymentBooking booking = bookingAccess.lockForPayment(payment.bookingId(), clock.instant());
+        requireOwner(userId, booking);
+        return view(payment, booking, provider(payment.provider()), clock.instant());
+    }
+
+    @Override
+    @Transactional
+    public void confirm(UUID userId, UUID paymentId) {
+        PaymentRow payment = payment(paymentId, true);
+        PaymentBooking booking = bookingAccess.lockForPayment(payment.bookingId(), clock.instant());
+        requireOwner(userId, booking);
+        if (!sandbox.name().equals(payment.provider())) {
+            throw ApplicationException.businessRule("PAYMENT_PROVIDER_UNSUPPORTED", "Payment provider is unsupported");
+        }
+        if ("SUCCESS".equals(payment.status())) {
+            return;
+        }
+        Instant now = clock.instant();
+        if (!payment.expiresAt().isAfter(now) || !booking.hardDeadline().isAfter(now)) {
+            throw ApplicationException.expired("BOOKING_PAYMENT_EXPIRED", "Payment deadline has expired");
+        }
+        if (!INITIATED.equals(payment.status()) || !"PENDING_PAYMENT".equals(booking.status())) {
+            throw ApplicationException.businessRule("BOOKING_NOT_PAYABLE", "Booking is no longer payable");
+        }
+
+        var webhook = sandbox.successWebhook(request(payment, booking.bookingCode()), now);
+        processWebhook(sandbox, webhook.payload(), webhook.signature());
+    }
+
+    private void requireOwner(UUID userId, PaymentBooking booking) {
         if (!booking.userId().equals(userId)) {
             throw ApplicationException.forbidden("PAYMENT_FORBIDDEN", "You do not have access to this payment");
         }
-        return view(payment, booking, provider(payment.provider()), clock.instant());
     }
 
     @Override
@@ -125,7 +157,10 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess {
     @Override
     @Transactional
     public void receiveWebhook(String providerName, String rawPayload, String signature) {
-        PaymentProvider provider = provider(providerName);
+        processWebhook(provider(providerName), rawPayload, signature);
+    }
+
+    private void processWebhook(PaymentProvider provider, String rawPayload, String signature) {
         PaymentProviderEvent event = provider.verifyWebhook(rawPayload, signature);
         if (!"SUCCESS".equals(event.status())) {
             throw ApplicationException.businessRule("PAYMENT_STATUS_INVALID", "Payment webhook status is invalid");

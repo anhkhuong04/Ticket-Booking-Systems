@@ -67,8 +67,14 @@ class SandboxPaymentProvider implements PaymentProvider {
         return Optional.empty();
     }
 
-    String sign(String rawPayload) {
-        return hmac(rawPayload);
+    SignedWebhook successWebhook(PaymentProviderRequest request, Instant now) {
+        String payload = objectMapper.writeValueAsString(new SandboxWebhook(request.paymentId(),
+                "sandbox-simulation-" + request.paymentId(), request.providerTransactionId(),
+                request.amount(), request.currency(), "SUCCESS", now));
+        return new SignedWebhook(payload, hmac(payload));
+    }
+
+    record SignedWebhook(String payload, String signature) {
     }
 
     private String hmac(String value) {

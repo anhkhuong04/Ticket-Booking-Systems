@@ -89,7 +89,7 @@ export function PaymentResultPage() {
     <p className="mt-3 text-sm leading-6 text-text-secondary">{content.description}</p>
     <p className="mt-5 rounded-lg bg-background px-4 py-3 text-sm text-text-secondary">Booking: <span className="font-semibold text-text-primary">{payment.bookingCode}</span></p>
     <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
-      {display === 'SUCCESS' && <Link to={bookingLink} className="min-h-11 rounded-lg bg-primary px-4 py-3 font-semibold text-white">{c.viewBooking}</Link>}
+      {display === 'SUCCESS' && <Link to="/me/tickets" className="min-h-11 rounded-lg bg-primary px-4 py-3 font-semibold text-white">{english ? 'View tickets' : 'Xem vé'}</Link>}
       {(display === 'FAILED' || display === 'PAYMENT_REVIEW' || display === 'REFUND_PENDING' || display === 'UNCERTAIN') && <Link to={bookingLink} className="min-h-11 rounded-lg border border-primary px-4 py-3 font-semibold text-primary">{c.viewBooking}</Link>}
       {display === 'EXPIRED' && <Link to="/movies" className="min-h-11 rounded-lg bg-primary px-4 py-3 font-semibold text-white">{c.otherShowtime}</Link>}
       {display === 'VERIFYING' && <p role="status" className="py-3 text-sm font-medium text-text-secondary">{c.autoCheck}</p>}

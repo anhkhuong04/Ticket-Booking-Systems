@@ -67,6 +67,8 @@ Trên macOS/Linux, thay lệnh PowerShell bằng `cp .env.example .env`, `docker
 
 ## Testing
 
+Khi chạy profile local với URL sandbox mặc định, nút thanh toán ở checkout mở `/payments/sandbox`. Chọn **Xác nhận thanh toán mô phỏng**, sau đó xem kết quả do backend xác minh và mở **Xem vé** để xem mã QR. Bước mô phỏng chỉ dùng dữ liệu giao dịch local và không thu tiền.
+
 Nghiệm thu voucher/audit/reporting, các artifact CSV và checklist browser/spreadsheet được mô tả tại [LAK-200.11 acceptance](docs/BE/voucher-audit-reporting-acceptance.md). Sau bộ verify, chạy `python .\scripts\verify-acceptance-csv.py` để kiểm tra độc lập ba CSV response HTTP do fixtures tạo tại `backend/target/acceptance/`.
 
 ```powershell

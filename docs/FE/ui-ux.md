@@ -435,8 +435,9 @@ Yêu cầu:
 - khách bắt đầu đặt vé từ thanh mua vé nhanh cạnh banner hoặc từ phim;
 - các nhóm xổ xuống mở bằng nút có `aria-expanded`. Escape đóng nhóm và trả focus về nút;
 - CTA hoặc navigation active không dùng quá nhiều accent màu.
-- sau khi đăng nhập, `Tài khoản` mở menu gồm `Dashboard` và `Đăng xuất`. Khách hàng có thêm `Vé của tôi`, `Hồ sơ` và `Hóa đơn` (`Billing`);
-- bộ chọn ngôn ngữ trong header chỉ hiển thị `vi` và `en`;
+- sau khi đăng nhập, nút đỏ `Tài khoản` mở menu gồm `Dashboard` và `Đăng xuất`. Khách hàng có thêm `Vé của tôi`, `Hồ sơ` và `Hóa đơn` (`Billing`);
+- bộ chọn ngôn ngữ gọn gồm cờ, mã `VI` hoặc `EN` và mũi tên mở menu;
+- ô tìm phim mở bảng kết quả ngay bên dưới từ hai ký tự, tối đa năm phim theo dữ liệu catalog. Enter hoặc liên kết cuối bảng mở danh sách đầy đủ của phim đang chiếu và sắp chiếu. Escape đóng bảng và đưa focus về ô tìm hoặc nút mở trên mobile;
 - `Dashboard` dẫn đến `/me` với `CUSTOMER`, `/staff` với `TICKET_STAFF`, và `/admin` với `CINEMA_MANAGER` hoặc `SUPER_ADMIN`.
 
 Mobile:
@@ -522,7 +523,7 @@ Frontend không tự suy đoán trạng thái payment.
 
 # C01 — Home
 
-Banner chính lấy từ `/api/home/banners`. Banner hoạt động nằm giữa trong khung ngang, hai mép desktop có ảnh xem trước khi có nhiều slide. Banner phim có tên, thông tin ngắn và CTA dưới ảnh. Trailer có controls và phát theo thao tác người xem. Carousel chuyển sau 7 giây, tạm dừng khi người xem tương tác hoặc video đang phát, có nút dừng riêng và tôn trọng `prefers-reduced-motion`. Loading có skeleton, lỗi có retry, danh sách rỗng thì bỏ hero.
+Banner chính lấy từ `/api/home/banners`. Banner hoạt động nằm giữa trên nền trắng, hai mép desktop có ảnh xem trước khi có nhiều slide. Banner phim có tên, thông tin ngắn và CTA dưới ảnh. Trailer có controls và phát theo thao tác người xem. Người xem đổi banner bằng hai mũi tên. Loading có skeleton, lỗi có retry, danh sách rỗng thì bỏ hero.
 
 
 ## Objective
@@ -541,7 +542,6 @@ Giúp người dùng nhanh chóng:
 │ Header                                                       │
 ├──────────────────────────────────────────────────────────────┤
 │ Mép ảnh trước     Banner chính          Mép ảnh kế          │
-│                     Chỉ báo slide                           │
 ├──────────────────────────────────────────────────────────────┤
 │ Phim ▼ | Rạp ▼ | Ngày ▼ | Suất ▼ | Mua vé nhanh            │
 ├──────────────────────────────────────────────────────────────┤
@@ -557,7 +557,7 @@ Giúp người dùng nhanh chóng:
 
 ## Hero
 
-Thanh mua vé nhanh gối lên mép dưới vùng banner ở desktop. Trên mobile thanh nằm sau banner, hiển thị theo hai cột khi đủ chiều rộng và nút mua vé chiếm một hàng. Trạng thái tải, lỗi và thử lại của suất chiếu được đọc từ API hiện tại.
+Thanh mua vé nhanh gối lên một phần mép dưới banner với vùng chọn và nút lớn. Trên mobile thanh hiển thị theo hai cột khi đủ chiều rộng và nút mua vé chiếm một hàng. Trạng thái tải, lỗi và thử lại của suất chiếu được đọc từ API hiện tại.
 
 ## Movie Card
 

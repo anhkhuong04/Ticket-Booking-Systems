@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock3, MapPin, Pause, Play, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock3, MapPin, Play, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { displayLocale } from '../../i18n'
 import { useApiQuery as useCatalogQuery, type ApiQueryState } from '../../shared/api/useApiQuery'
@@ -24,50 +24,25 @@ function MoviePoster({ movie, priority = false }: { movie: Movie; priority?: boo
 export function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
   const { t } = useTranslation()
   const [activeIndex, setActiveIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
-  const [hovered, setHovered] = useState(false)
-  const [focused, setFocused] = useState(false)
-  const [playing, setPlaying] = useState(false)
-  const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
   const banner = movies[activeIndex] ?? movies[0]
-  const rotating = movies.length > 1 && !paused && !hovered && !focused && !playing && !reduceMotion
-
-  useEffect(() => {
-    const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    const update = (event: MediaQueryListEvent) => setReduceMotion(event.matches)
-    preference?.addEventListener?.('change', update)
-    return () => preference?.removeEventListener?.('change', update)
-  }, [])
-
-  useEffect(() => {
-    if (!rotating) return
-    const timer = window.setTimeout(() => setActiveIndex((current) => (current + 1) % movies.length), 7000)
-    return () => window.clearTimeout(timer)
-  }, [activeIndex, movies.length, rotating])
 
   if (!banner) return null
   const active = movies.indexOf(banner)
   const multiple = movies.length > 1
   const previous = (active - 1 + movies.length) % movies.length
   const next = (active + 1) % movies.length
-  const selectSlide = (index: number) => { setPlaying(false); setActiveIndex(index) }
   const trailer = banner.movieId && banner.mediaType === 'VIDEO' && banner.trailerUrl
 
-  return <section className="catalog-feature" aria-label={t('featured')}
-    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
-    onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
-    }}>
+  return <section className="catalog-feature" aria-label={t('featured')}>
     <div className="catalog-feature-viewport">
       <div className="catalog-feature-stage">
         {multiple && <>
           <img className="catalog-feature-peek catalog-feature-peek-left" src={movies[previous].imageUrl} alt="" aria-hidden="true" loading="lazy" />
           <img className="catalog-feature-peek catalog-feature-peek-right" src={movies[next].imageUrl} alt="" aria-hidden="true" loading="lazy" />
         </>}
-        <article className="catalog-feature-slide" key={banner.id} aria-live={rotating ? 'off' : 'polite'}>
+        <article className="catalog-feature-slide" aria-live="polite">
           {trailer
-            ? <video className="catalog-feature-media" src={trailer} poster={banner.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')} – ${banner.movieTitle}`}
-              onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+            ? <video key={banner.id} className="catalog-feature-media" src={trailer} poster={banner.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')} – ${banner.movieTitle}`} />
             : <img className="catalog-feature-media" src={banner.imageUrl} alt={banner.movieId ? '' : banner.altText?.trim() && /[\p{L}\p{N}]/u.test(banner.altText) ? banner.altText : t('bannerPromotion')} fetchPriority={active === 0 ? 'high' : undefined} />}
           {banner.movieId && <div className="catalog-feature-copy">
             <div className="min-w-0">
@@ -78,19 +53,11 @@ export function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
           </div>}
         </article>
         {multiple && <>
-          <button type="button" className="catalog-slide-arrow catalog-slide-previous" aria-label={t('previousSlide')} onClick={() => selectSlide(previous)}><ChevronLeft size={22} aria-hidden="true" /></button>
-          <button type="button" className="catalog-slide-arrow catalog-slide-next" aria-label={t('nextSlide')} onClick={() => selectSlide(next)}><ChevronRight size={22} aria-hidden="true" /></button>
+          <button type="button" className="catalog-slide-arrow catalog-slide-previous" aria-label={t('previousSlide')} onClick={() => setActiveIndex(previous)}><ChevronLeft size={22} aria-hidden="true" /></button>
+          <button type="button" className="catalog-slide-arrow catalog-slide-next" aria-label={t('nextSlide')} onClick={() => setActiveIndex(next)}><ChevronRight size={22} aria-hidden="true" /></button>
         </>}
       </div>
     </div>
-    {multiple && <div className="catalog-slide-controls">
-      <div className="catalog-slide-dots">
-        {movies.map((movie, index) => <button type="button" key={movie.id} className="catalog-slide-dot" aria-label={t('slideOf', { index: index + 1, total: movies.length })} aria-current={index === active ? 'true' : undefined} onClick={() => selectSlide(index)} />)}
-      </div>
-      {!reduceMotion && <button type="button" className="catalog-slide-toggle" aria-label={t(paused ? 'resumeBanners' : 'pauseBanners')} onClick={() => setPaused(!paused)}>
-        {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
-      </button>}
-    </div>}
   </section>
 }
 
@@ -226,8 +193,9 @@ function MovieFilters({ query, genre, genres, onFilter }: {
 export function MoviesPage() {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const status = searchParams.get('status') === 'COMING_SOON' ? 'COMING_SOON' : 'NOW_SHOWING'
   const query = searchParams.get('q') ?? ''
+  const statusParam = searchParams.get('status')
+  const status = statusParam === 'COMING_SOON' ? 'COMING_SOON' : statusParam === 'ALL' ? undefined : 'NOW_SHOWING'
   const genre = searchParams.get('genre') ?? ''
   const page = Math.max(0, Number.parseInt(searchParams.get('page') ?? '0', 10) || 0)
   const loadMovies = useCallback(() => getMovies({ status, q: query || undefined, genre: genre || undefined, page }), [status, query, genre, page])
@@ -245,6 +213,7 @@ export function MoviesPage() {
     <h1 className="catalog-title">{t('movies')}</h1>
     <div id="bo-loc-phim" className="catalog-index-toolbar scroll-mt-28">
       <div className="catalog-status" aria-label={t('movies')}>
+        {(query.trim() || !status) && <button type="button" aria-pressed={!status} onClick={() => update({ status: 'ALL', page: '' })}>{t('allMovies')}</button>}
         <button type="button" aria-pressed={status === 'NOW_SHOWING'} onClick={() => update({ status: 'NOW_SHOWING', page: '' })}>
           {t('nowShowing')}
         </button>
@@ -266,7 +235,7 @@ export function MoviesPage() {
           </nav>}
         </> : <div className="catalog-message">
           <h2 className="font-semibold">{t('noMovies')}</h2>
-          {(query || genre) && <button className="catalog-text-action" onClick={() => setSearchParams({ status })}>{t('clearFilters')}</button>}
+          {(query || genre) && <button className="catalog-text-action" onClick={() => setSearchParams(status ? { status } : {})}>{t('clearFilters')}</button>}
         </div>}
     </section>
   </main>

@@ -1,14 +1,21 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerShell } from './CustomerShell'
 import { useAuth } from '../auth/AuthProvider'
 import i18n, { LANGUAGE_KEY } from '../../i18n'
+import { getMovies, type MoviePage } from './catalogApi'
 
 vi.mock('../auth/AuthProvider', () => ({ useAuth: vi.fn() }))
+vi.mock('./catalogApi', () => ({ getMovies: vi.fn() }))
 
 const mockedUseAuth = vi.mocked(useAuth)
 const logout = vi.fn().mockResolvedValue(undefined)
+const mockMovies = vi.mocked(getMovies)
+
+function moviePage(id: string, title: string): MoviePage {
+  return { content: [{ id, title, status: 'COMING_SOON', posterUrl: null, genres: [], ageRating: '', releaseDate: '', durationMinutes: 100 }], page: 0, size: 5, totalPages: 1, totalElements: 1 }
+}
 
 function renderShell() {
   return render(<MemoryRouter initialEntries={['/']}><Routes>
@@ -17,17 +24,19 @@ function renderShell() {
       <Route path="/me" element={<h1>Trang tài khoản</h1>} />
       <Route path="/admin" element={<h1>Trang quản trị</h1>} />
       <Route path="/movies" element={<h1>Danh sách phim</h1>} />
+      <Route path="/movies/:movieId" element={<h1>Chi tiết phim</h1>} />
       <Route path="/goc-dien-anh" element={<h1>Blog điện ảnh</h1>} />
     </Route>
   </Routes></MemoryRouter>)
 }
 
 describe('CustomerShell', () => {
-  afterEach(cleanup)
+  afterEach(() => { cleanup(); vi.useRealTimers() })
 
   beforeEach(async () => {
     await i18n.changeLanguage('vi')
     logout.mockClear()
+    mockMovies.mockReset()
     mockedUseAuth.mockReturnValue({ user: { id: 'user-1', email: 'customer@lak.vn', fullName: 'Khách hàng', roles: ['CUSTOMER'] }, ready: true, login: vi.fn(), register: vi.fn(), logout, updateDisplayName: vi.fn() })
   })
 
@@ -60,15 +69,46 @@ describe('CustomerShell', () => {
 
   it('changes the customer navigation to English and remembers the choice', async () => {
     renderShell()
-    const language = screen.getByRole('combobox', { name: 'Ngôn ngữ' })
-    expect(within(language).getAllByRole('option').map((option) => option.textContent)).toEqual(['vi', 'en'])
-    fireEvent.change(language, { target: { value: 'en' } })
+    const language = screen.getByLabelText('Ngôn ngữ')
+    expect(language).toHaveTextContent('VI')
+    expect(language.querySelector('img')).toBeInTheDocument()
+    expect(language.querySelector('.lucide-languages')).not.toBeInTheDocument()
+    fireEvent.click(language)
+    fireEvent.click(screen.getByRole('button', { name: 'English' }))
 
     expect(screen.getAllByRole('button', { name: 'Movies' })[0]).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('en')
     fireEvent.click(screen.getByText('Account', { exact: true }))
     expect(screen.getByRole('link', { name: 'Billing' })).toHaveAttribute('href', '/me/billing')
+  })
+
+  it('shows debounced results under the input and ignores an older response', async () => {
+    vi.useFakeTimers()
+    let resolveOldRequest: ((page: MoviePage) => void) | undefined
+    const oldRequest = new Promise<MoviePage>((resolve) => { resolveOldRequest = resolve })
+    mockMovies.mockReturnValueOnce(oldRequest).mockResolvedValueOnce(moviePage('conan', 'Thám tử Conan'))
+    renderShell()
+    const input = screen.getByRole('searchbox')
+    fireEvent.change(input, { target: { value: 'Dune' } })
+    expect(mockMovies).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(250))
+    fireEvent.change(input, { target: { value: 'Conan' } })
+    expect(mockMovies.mock.calls[0][1]?.aborted).toBe(true)
+    await act(() => vi.advanceTimersByTimeAsync(250))
+    await act(async () => { resolveOldRequest?.(moviePage('dune', 'Dune')) })
+    expect(screen.queryByRole('link', { name: /Dune/ })).not.toBeInTheDocument()
+    const result = screen.getByRole('link', { name: /Thám tử Conan/ })
+    expect(result).toHaveAttribute('href', '/movies/conan?q=Conan&status=ALL')
+    expect(screen.getByRole('link', { name: 'Xem tất cả kết quả' })).toHaveAttribute('href', '/movies?q=Conan&status=ALL')
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(result).toHaveFocus()
+    fireEvent.keyDown(result, { key: 'Escape' })
+    expect(input).toHaveFocus()
+    expect(result).not.toBeInTheDocument()
+    fireEvent.click(input)
+    fireEvent.click(screen.getByRole('link', { name: /Thám tử Conan/ }))
+    expect(screen.getByRole('heading', { name: 'Chi tiết phim' })).toBeInTheDocument()
   })
 
   it('offers the four local LAK information pages in the footer', () => {

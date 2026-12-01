@@ -257,7 +257,7 @@ C14 Reset Password
 
 # 6. C01 — Home
 
-**Hero banner:** lấy banner đã xuất bản từ API. Banner chính nằm giữa, desktop có mép ảnh liền kề khi có nhiều slide. Nút chuyển nằm hai cạnh và chỉ báo nằm dưới ảnh. Banner phim hiện tên phim và CTA dưới khung ảnh hoặc trailer. Video có controls và carousel dừng khi phát. Không có banner hợp lệ thì bỏ hero. Thanh mua vé nhanh gối lên mép dưới vùng banner ở desktop.
+**Hero banner:** lấy banner đã xuất bản từ API. Banner chính nằm giữa trên nền trắng, desktop có mép ảnh liền kề khi có nhiều slide. Người xem chuyển banner bằng nút ở hai cạnh. Banner phim hiện tên phim và CTA dưới khung ảnh hoặc trailer, video có controls. Không có banner hợp lệ thì bỏ hero. Thanh mua vé nhanh cao hơn và gối lên một phần mép dưới banner.
 
 
 ## 6.1. Mục tiêu
@@ -275,7 +275,6 @@ C14 Reset Password
 ├────────────────────────────────────────────────────────────────────────────┤
 │                                                                            │
 │   [Mép ảnh trước]          [Banner chính]            [Mép ảnh kế]          │
-│                         Chỉ báo slide                                      │
 │  [Phim ▼]    [Rạp ▼]    [Ngày ▼]    [Suất ▼]             [Mua vé nhanh]   │
 ├────────────────────────────────────────────────────────────────────────────┤
 │  PHIM   Đang chiếu / Sắp chiếu                                Xem tất cả → │
@@ -299,7 +298,6 @@ C14 Reset Password
 │ LAK   Tìm kiếm  ☰  vi  T.K. │
 ├──────────────────────────────┤
 │ [Banner chính]               │
-│       Chỉ báo slide          │
 ├──────────────────────────────┤
 │ [Phim ▼]         [Rạp ▼]    │
 │ [Ngày ▼]         [Suất ▼]   │

@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, LayoutDashboard, LogOut, Search, Ticket, UserRound, ReceiptText, Menu } from 'lucide-react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { ChevronDown, LayoutDashboard, LogOut, Ticket, UserRound, ReceiptText, Menu } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import '../../i18n'
 import { useAuth } from '../auth/AuthProvider'
@@ -8,6 +8,7 @@ import { editorialPath } from '../editorial/editorialApi'
 import logo from '../../assets/logo-banners/logo.png'
 import { LanguageSwitcher } from '../../shared/i18n/LanguageSwitcher'
 import { CustomerFooter } from './CustomerFooter'
+import { HeaderMovieSearch } from './HeaderMovieSearch'
 
 const siteSections = [
   { label: 'movies', path: '/movies', items: [
@@ -67,21 +68,13 @@ function dashboardPath(roles: string[]): string {
 export function CustomerShell() {
   const { user, logout } = useAuth()
   const { t } = useTranslation()
-  const navigate = useNavigate()
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, key } = useLocation()
   const lastPath = useRef<string | null>(null)
   useLayoutEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView?.()
     else if (lastPath.current !== pathname && window.scrollY > 0) window.scrollTo(0, 0)
     lastPath.current = pathname
   }, [pathname, hash])
-  const searchMovies = (form: HTMLFormElement) => {
-    const query = String(new FormData(form).get('q') ?? '').trim()
-    navigate(`/movies${query ? `?q=${encodeURIComponent(query)}` : ''}`)
-    form.reset()
-    form.closest('details')?.removeAttribute('open')
-  }
-
   return (
     <div className="min-h-screen bg-surface">
       <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
@@ -96,18 +89,8 @@ export function CustomerShell() {
           <div className="hidden shrink-0 items-center gap-1 lg:flex xl:gap-2">
             {siteSections.map((section) => <SiteSection key={section.path} section={section} />)}
           </div>
-          <form className="relative ml-auto hidden min-w-0 flex-1 lg:block xl:max-w-xs" role="search" onSubmit={(event) => { event.preventDefault(); searchMovies(event.currentTarget) }}>
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" size={18} aria-hidden="true" />
-            <input name="q" type="search" aria-label={t('searchMovie')} placeholder={t('searchMovie')} className="min-h-11 w-full rounded-full border border-border bg-background py-2 pl-10 pr-4 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-primary focus:ring-2 focus:ring-primary/15" />
-          </form>
-          <div className="ml-auto flex items-center lg:hidden">
-            <details className="group">
-              <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden" aria-label={t('searchLabel')}><Search size={21} /></summary>
-              <form role="search" onSubmit={(event) => { event.preventDefault(); searchMovies(event.currentTarget) }} className="absolute right-0 top-full z-30 mt-2 flex w-[min(90vw,22rem)] gap-2 rounded-xl border border-border bg-surface p-3 shadow-lg">
-                <input name="q" type="search" aria-label={t('searchMovie')} placeholder={t('searchMovie')} className="min-w-0 flex-1 rounded-lg border border-border px-3" />
-                <button className="min-h-11 rounded-lg bg-primary px-3 font-semibold text-white">{t('apply')}</button>
-              </form>
-            </details>
+          <HeaderMovieSearch key={key} />
+          <div className="flex items-center lg:hidden">
             <details className="group">
               <summary className="grid size-11 cursor-pointer list-none place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden" aria-label={t('openSiteMenu')}><Menu size={22} /></summary>
               <div className="customer-mobile-menu">
@@ -116,7 +99,7 @@ export function CustomerShell() {
               </div>
             </details>
           </div>
-          <LanguageSwitcher variant="code" />
+          <LanguageSwitcher variant="compact" />
           {user ? (
               <details key={pathname} className="group relative shrink-0" onBlur={(event) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
@@ -126,7 +109,7 @@ export function CustomerShell() {
                 event.currentTarget.open = false
                 event.currentTarget.querySelector('summary')?.focus()
               }}>
-                <summary aria-label={t('account')} className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-lg px-2 text-sm font-semibold text-text-primary hover:bg-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
+                <summary aria-label={t('account')} className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-2 rounded-lg bg-primary px-2 text-sm font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
                   <UserRound size={20} aria-hidden="true" />
                   <span className="hidden lg:inline">{t('account')}</span>
                   <ChevronDown className="hidden transition-transform group-open:rotate-180 lg:block" size={17} aria-hidden="true" />

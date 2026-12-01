@@ -30,8 +30,8 @@ export type MoviePage = {
 export type Genre = { id: string; name: string; slug: string }
 export type Cinema = { id: string; name: string; address: string; city: string; timezone: string }
 
-export async function getMovies(params: Record<string, string | number | undefined> = {}): Promise<MoviePage> {
-  const response = await apiClient.get<MoviePage>('/api/movies', { params })
+export async function getMovies(params: Record<string, string | number | undefined> = {}, signal?: AbortSignal): Promise<MoviePage> {
+  const response = await apiClient.get<MoviePage>('/api/movies', { params, signal })
   return response.data
 }
 

@@ -47,8 +47,10 @@ export function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
 
   if (!banner) return null
   const active = movies.indexOf(banner)
+  const multiple = movies.length > 1
+  const previous = (active - 1 + movies.length) % movies.length
+  const next = (active + 1) % movies.length
   const selectSlide = (index: number) => { setPlaying(false); setActiveIndex(index) }
-  const changeSlide = (step: number) => selectSlide((active + step + movies.length) % movies.length)
   const trailer = banner.movieId && banner.mediaType === 'VIDEO' && banner.trailerUrl
 
   return <section className="catalog-feature" aria-label={t('featured')}
@@ -56,26 +58,38 @@ export function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
     onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
     }}>
-    <article className={banner.movieId ? 'catalog-feature-film' : 'catalog-feature-promo'} key={banner.id} aria-live={rotating ? 'off' : 'polite'}>
-      {banner.movieId && <div className="catalog-feature-copy">
-        <h2>{banner.movieTitle}</h2>
-        {(banner.ageRating || banner.durationMinutes) && <p>{[banner.ageRating, banner.durationMinutes ? t('minutes', { count: banner.durationMinutes }) : null].filter(Boolean).join(' · ')}</p>}
-        <Link className="primary-button gap-2" to={`/movies/${banner.movieId}`}>{t('bookNow')} <ArrowRight size={18} aria-hidden="true" /></Link>
-      </div>}
-      {trailer
-        ? <video className="catalog-feature-media" src={trailer} poster={banner.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')} – ${banner.movieTitle}`}
-          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
-        : <img className="catalog-feature-media" src={banner.imageUrl} alt={banner.movieId ? '' : banner.altText?.trim() && /[\p{L}\p{N}]/u.test(banner.altText) ? banner.altText : t('bannerPromotion')} fetchPriority={active === 0 ? 'high' : undefined} />}
-    </article>
-    {movies.length > 1 && <div className="catalog-slide-controls">
-      <button type="button" className="catalog-slide-arrow" aria-label={t('previousSlide')} onClick={() => changeSlide(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+    <div className="catalog-feature-viewport">
+      <div className="catalog-feature-stage">
+        {multiple && <>
+          <img className="catalog-feature-peek catalog-feature-peek-left" src={movies[previous].imageUrl} alt="" aria-hidden="true" loading="lazy" />
+          <img className="catalog-feature-peek catalog-feature-peek-right" src={movies[next].imageUrl} alt="" aria-hidden="true" loading="lazy" />
+        </>}
+        <article className="catalog-feature-slide" key={banner.id} aria-live={rotating ? 'off' : 'polite'}>
+          {trailer
+            ? <video className="catalog-feature-media" src={trailer} poster={banner.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')} – ${banner.movieTitle}`}
+              onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+            : <img className="catalog-feature-media" src={banner.imageUrl} alt={banner.movieId ? '' : banner.altText?.trim() && /[\p{L}\p{N}]/u.test(banner.altText) ? banner.altText : t('bannerPromotion')} fetchPriority={active === 0 ? 'high' : undefined} />}
+          {banner.movieId && <div className="catalog-feature-copy">
+            <div className="min-w-0">
+              <h2>{banner.movieTitle}</h2>
+              {(banner.ageRating || banner.durationMinutes) && <p>{[banner.ageRating, banner.durationMinutes ? t('minutes', { count: banner.durationMinutes }) : null].filter(Boolean).join(' · ')}</p>}
+            </div>
+            <Link className="primary-button gap-2" to={`/movies/${banner.movieId}`}>{t('bookNow')} <ArrowRight size={18} aria-hidden="true" /></Link>
+          </div>}
+        </article>
+        {multiple && <>
+          <button type="button" className="catalog-slide-arrow catalog-slide-previous" aria-label={t('previousSlide')} onClick={() => selectSlide(previous)}><ChevronLeft size={22} aria-hidden="true" /></button>
+          <button type="button" className="catalog-slide-arrow catalog-slide-next" aria-label={t('nextSlide')} onClick={() => selectSlide(next)}><ChevronRight size={22} aria-hidden="true" /></button>
+        </>}
+      </div>
+    </div>
+    {multiple && <div className="catalog-slide-controls">
       <div className="catalog-slide-dots">
         {movies.map((movie, index) => <button type="button" key={movie.id} className="catalog-slide-dot" aria-label={t('slideOf', { index: index + 1, total: movies.length })} aria-current={index === active ? 'true' : undefined} onClick={() => selectSlide(index)} />)}
       </div>
       {!reduceMotion && <button type="button" className="catalog-slide-toggle" aria-label={t(paused ? 'resumeBanners' : 'pauseBanners')} onClick={() => setPaused(!paused)}>
         {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
       </button>}
-      <button type="button" className="catalog-slide-arrow" aria-label={t('nextSlide')} onClick={() => changeSlide(1)}><ChevronRight size={20} aria-hidden="true" /></button>
     </div>}
   </section>
 }
@@ -125,14 +139,17 @@ export function HomePage() {
   const nowShowing = useCatalogQuery(loadNowShowing)
   const comingSoon = useCatalogQuery(loadComingSoon)
   const selected = season === 'NOW_SHOWING' ? nowShowing : comingSoon
+  const featured = banners.state.kind === 'loaded' && banners.state.data.length > 0
 
   return <main className="catalog-page">
-    <div className="catalog-container">
-      <h1 className="sr-only">LAK Cinema</h1>
-      {banners.state.kind === 'loaded' && banners.state.data.length > 0 && <FeaturedHero movies={banners.state.data} />}
+    <h1 className="sr-only">LAK Cinema</h1>
+    <div className="home-spotlight" data-featured={featured || undefined}>
+      {banners.state.kind === 'loaded' && featured && <FeaturedHero movies={banners.state.data} />}
       {banners.state.kind === 'loading' && <div className="catalog-feature catalog-feature-skeleton animate-pulse" aria-hidden="true" />}
-      {banners.state.kind === 'error' && <ErrorBlock retry={banners.retry} />}
-      <QuickBooking />
+      {banners.state.kind === 'error' && <div className="catalog-container"><ErrorBlock retry={banners.retry} /></div>}
+      <div className="catalog-container home-quick-wrap"><QuickBooking /></div>
+    </div>
+    <div className="catalog-container">
       <section className="catalog-section" aria-labelledby="home-films-heading">
         <header className="catalog-section-heading home-films-header">
           <h2 id="home-films-heading" className="catalog-section-title">{t('movies')}</h2>

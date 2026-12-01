@@ -257,7 +257,7 @@ C14 Reset Password
 
 # 6. C01 — Home
 
-**Hero banner:** lấy banner đã xuất bản từ API; mỗi slide gồm ảnh ngang hoặc video trailer bên phải, tên phim và CTA bên trái, nút chuyển ở hai cạnh và chỉ báo slide phía dưới. Video có controls; carousel dừng khi phát. Không có banner hợp lệ thì bỏ hero. Trên mobile, ảnh/video và CTA vẫn nằm trong khung hero, không gây tràn ngang.
+**Hero banner:** lấy banner đã xuất bản từ API. Banner chính nằm giữa, desktop có mép ảnh liền kề khi có nhiều slide. Nút chuyển nằm hai cạnh và chỉ báo nằm dưới ảnh. Banner phim hiện tên phim và CTA dưới khung ảnh hoặc trailer. Video có controls và carousel dừng khi phát. Không có banner hợp lệ thì bỏ hero. Thanh mua vé nhanh gối lên mép dưới vùng banner ở desktop.
 
 
 ## 6.1. Mục tiêu
@@ -274,18 +274,9 @@ C14 Reset Password
 │ Header                                                                     │
 ├────────────────────────────────────────────────────────────────────────────┤
 │                                                                            │
-│  HERO FEATURED MOVIE                                      Featured Poster  │
-│                                                                            │
-│  MOVIE TITLE                                                ┌───────────┐  │
-│  T16 · Action · 125 phút                                    │           │  │
-│  Short description...                                       │  POSTER   │  │
-│                                                            │           │  │
-│  [Đặt vé]   [Xem trailer]                                   └───────────┘  │
-│                                                                            │
-├────────────────────────────────────────────────────────────────────────────┤
-│  ĐẶT VÉ NHANH                                                              │
-│                                                                            │
-│  [Chọn phim ▼] [Chọn rạp ▼] [Chọn ngày ▼]                 [Tìm suất chiếu]│
+│   [Mép ảnh trước]          [Banner chính]            [Mép ảnh kế]          │
+│                         Chỉ báo slide                                      │
+│  [Phim ▼]    [Rạp ▼]    [Ngày ▼]    [Suất ▼]             [Mua vé nhanh]   │
 ├────────────────────────────────────────────────────────────────────────────┤
 │  PHIM   Đang chiếu / Sắp chiếu                                Xem tất cả → │
 │                                                                            │
@@ -305,23 +296,14 @@ C14 Reset Password
 
 ```text
 ┌──────────────────────────────┐
-│ LAK        Search   Ticket ☰ │
+│ LAK   Tìm kiếm  ☰  vi  T.K. │
 ├──────────────────────────────┤
-│ FEATURED                     │
-│                              │
-│ [Backdrop / Poster]          │
-│                              │
-│ MOVIE TITLE                  │
-│ T16 · Action · 125 phút      │
-│                              │
-│ [Đặt vé]                     │
+│ [Banner chính]               │
+│       Chỉ báo slide          │
 ├──────────────────────────────┤
-│ Đặt vé nhanh                 │
-│                              │
-│ [Chọn phim ▼]                │
-│ [Chọn rạp ▼]                 │
-│ [Chọn ngày ▼]                │
-│ [Tìm suất chiếu]             │
+│ [Phim ▼]         [Rạp ▼]    │
+│ [Ngày ▼]         [Suất ▼]   │
+│       [Mua vé nhanh]         │
 ├──────────────────────────────┤
 │ Phim               Xem tất cả│
 │ Đang chiếu / Sắp chiếu       │

@@ -15,6 +15,8 @@ import { AdminDashboardPage } from './features/admin/AdminDashboardPage'
 import { CinemasPage, HomePage, MovieDetailPage, MoviesPage } from './features/catalog/CatalogPages'
 import { BookingHistoryPage } from './features/account/BookingHistoryPage'
 import { CustomerShell } from './features/catalog/CustomerShell'
+import { SiteInformationPage } from './features/catalog/SiteInformationPage'
+import { siteInformation } from './features/catalog/siteInformation'
 import { EditorialArticlePage, EditorialIndexPage } from './features/editorial/EditorialPages'
 import { ShowtimeSelectionPage } from './features/showtime/ShowtimeSelectionPage'
 import { SeatSelectionPage } from './features/reservation/SeatSelectionPage'
@@ -50,6 +52,12 @@ function App() {
       <Route path="/movies/:movieId" element={<MovieDetailPage />} />
       <Route path="/movies/:movieId/showtimes" element={<ShowtimeSelectionPage />} />
       <Route path="/cinemas" element={<CinemasPage />} />
+      <Route path={siteInformation.about.path} element={<SiteInformationPage page="about" />} />
+      <Route path={siteInformation.terms.path} element={<SiteInformationPage page="terms" />} />
+      <Route path={siteInformation.rules.path} element={<SiteInformationPage page="rules" />} />
+      <Route path={siteInformation.privacy.path} element={<SiteInformationPage page="privacy" />} />
+      <Route path="/terms" element={<Navigate to={siteInformation.terms.path} replace />} />
+      <Route path="/privacy" element={<Navigate to={siteInformation.privacy.path} replace />} />
       <Route path="/goc-dien-anh" element={<EditorialIndexPage />} />
       <Route path="/goc-dien-anh/chuyen-muc/blog" element={<Navigate to="/goc-dien-anh" replace />} />
       <Route path="/goc-dien-anh/:articleId" element={<EditorialArticlePage />} />

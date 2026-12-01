@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerShell } from './CustomerShell'
@@ -35,8 +35,17 @@ describe('CustomerShell', () => {
     renderShell()
 
     expect(screen.queryByRole('link', { name: 'Đăng nhập' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getAllByText('Tài khoản')[0])
+    expect(screen.queryByRole('link', { name: 'Đặt vé ngay' })).not.toBeInTheDocument()
+    const trigger = screen.getByText('Tài khoản')
+    const disclosure = trigger.closest('details')
+    expect(disclosure).not.toHaveAttribute('open')
+    const ticketLinks = screen.getAllByRole('link', { name: 'Vé của tôi' })
+    expect(ticketLinks).toHaveLength(1)
+    expect(disclosure).toContainElement(ticketLinks[0])
+    fireEvent.click(trigger)
     expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute('href', '/me')
+    expect(screen.getByRole('link', { name: 'Vé của tôi' })).toHaveAttribute('href', '/me/tickets')
+    expect(screen.getByRole('link', { name: 'Hóa đơn' })).toHaveAttribute('href', '/me/billing')
     fireEvent.click(screen.getAllByRole('button', { name: 'Đăng xuất' })[0])
     expect(logout).toHaveBeenCalledOnce()
   })
@@ -51,12 +60,24 @@ describe('CustomerShell', () => {
 
   it('changes the customer navigation to English and remembers the choice', async () => {
     renderShell()
-    fireEvent.click(screen.getAllByText('Ngôn ngữ')[0])
-    fireEvent.click(screen.getAllByRole('button', { name: 'English' })[0])
+    const language = screen.getByRole('combobox', { name: 'Ngôn ngữ' })
+    expect(within(language).getAllByRole('option').map((option) => option.textContent)).toEqual(['vi', 'en'])
+    fireEvent.change(language, { target: { value: 'en' } })
 
     expect(screen.getAllByRole('button', { name: 'Movies' })[0]).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(window.localStorage.getItem(LANGUAGE_KEY)).toBe('en')
+    fireEvent.click(screen.getByText('Account', { exact: true }))
+    expect(screen.getByRole('link', { name: 'Billing' })).toHaveAttribute('href', '/me/billing')
+  })
+
+  it('offers the four local LAK information pages in the footer', () => {
+    renderShell()
+    const footer = within(screen.getByRole('contentinfo'))
+    expect(footer.getByRole('link', { name: 'Về chúng tôi' })).toHaveAttribute('href', '/ve-chung-toi')
+    expect(footer.getByRole('link', { name: 'Thỏa thuận sử dụng' })).toHaveAttribute('href', '/thoa-thuan-su-dung')
+    expect(footer.getByRole('link', { name: 'Quy chế hoạt động' })).toHaveAttribute('href', '/quy-che-hoat-dong')
+    expect(footer.getByRole('link', { name: 'Chính sách bảo mật' })).toHaveAttribute('href', '/chinh-sach-bao-mat')
   })
 
   it('uses the header search to open the movie catalog', () => {

@@ -426,25 +426,28 @@ Không dùng shadow dày cho card thông thường.
 Desktop:
 
 ```text
-Logo | Phim ▾ | Góc điện ảnh ▾ | Tìm kiếm | Tài khoản | Đặt vé ngay
+Logo | Phim ▾ | Góc điện ảnh ▾ | Tìm kiếm | vi/en | Tài khoản
 ```
 
 Yêu cầu:
 
 - sticky nhẹ khi scroll;
-- nút `Đặt vé ngay` chuyển đến biểu mẫu đặt vé trên trang chủ;
+- khách bắt đầu đặt vé từ thanh mua vé nhanh cạnh banner hoặc từ phim;
 - các nhóm xổ xuống mở bằng nút có `aria-expanded`. Escape đóng nhóm và trả focus về nút;
 - CTA hoặc navigation active không dùng quá nhiều accent màu.
-- sau khi đăng nhập, `Tài khoản` mở menu gồm `Dashboard` và `Đăng xuất`;
+- sau khi đăng nhập, `Tài khoản` mở menu gồm `Dashboard` và `Đăng xuất`. Khách hàng có thêm `Vé của tôi`, `Hồ sơ` và `Hóa đơn` (`Billing`);
+- bộ chọn ngôn ngữ trong header chỉ hiển thị `vi` và `en`;
 - `Dashboard` dẫn đến `/me` với `CUSTOMER`, `/staff` với `TICKET_STAFF`, và `/admin` với `CINEMA_MANAGER` hoặc `SUPER_ADMIN`.
 
 Mobile:
 
 ```text
-Logo | Search | Tickets | Menu
+Logo | Tìm kiếm | Menu | vi/en | Tài khoản
 ```
 
-Menu mobile chứa các nhóm điều hướng và lối vào đặt vé nhanh như desktop. Vé và tài khoản có lối vào riêng trong thanh công cụ.
+Menu mobile chứa các nhóm điều hướng. Menu tài khoản dùng chung các lối vào như desktop.
+
+Footer công khai có ba nhóm liên kết Giới thiệu, Góc điện ảnh và Hỗ trợ cùng nhận diện LAK Cinema. Nhóm Giới thiệu mở bốn trang nội dung LAK tại `/ve-chung-toi`, `/thoa-thuan-su-dung`, `/quy-che-hoat-dong` và `/chinh-sach-bao-mat`.
 
 ---
 
@@ -519,7 +522,7 @@ Frontend không tự suy đoán trạng thái payment.
 
 # C01 — Home
 
-Banner chính lấy từ `/api/home/banners`. Banner ảnh độc lập giữ khung ngang trên mobile và dùng `object-contain`. Banner phim có tên, thông tin ngắn và CTA. Trailer có controls và phát theo thao tác người xem. Carousel chuyển sau 7 giây, tạm dừng khi người xem tương tác hoặc video đang phát, có nút dừng riêng và tôn trọng `prefers-reduced-motion`. Loading có skeleton, lỗi có retry, danh sách rỗng thì bỏ hero.
+Banner chính lấy từ `/api/home/banners`. Banner hoạt động nằm giữa trong khung ngang, hai mép desktop có ảnh xem trước khi có nhiều slide. Banner phim có tên, thông tin ngắn và CTA dưới ảnh. Trailer có controls và phát theo thao tác người xem. Carousel chuyển sau 7 giây, tạm dừng khi người xem tương tác hoặc video đang phát, có nút dừng riêng và tôn trọng `prefers-reduced-motion`. Loading có skeleton, lỗi có retry, danh sách rỗng thì bỏ hero.
 
 
 ## Objective
@@ -537,11 +540,10 @@ Giúp người dùng nhanh chóng:
 ┌──────────────────────────────────────────────────────────────┐
 │ Header                                                       │
 ├──────────────────────────────────────────────────────────────┤
-│ Hero Featured Movie                                         │
-│ title / metadata / description / CTA                poster   │
+│ Mép ảnh trước     Banner chính          Mép ảnh kế          │
+│                     Chỉ báo slide                           │
 ├──────────────────────────────────────────────────────────────┤
-│ Quick Booking                                               │
-│ Movie ▼ | Cinema ▼ | Date ▼ | Search                       │
+│ Phim ▼ | Rạp ▼ | Ngày ▼ | Suất ▼ | Mua vé nhanh            │
 ├──────────────────────────────────────────────────────────────┤
 │ Phim    Đang chiếu / Sắp chiếu                    Tất cả →  │
 │ [Movie] [Movie] [Movie] [Movie]                             │
@@ -555,16 +557,7 @@ Giúp người dùng nhanh chóng:
 
 ## Hero
 
-- gradient sáng kết hợp ảnh phim;
-- không full viewport;
-- title;
-- age rating;
-- genre;
-- duration;
-- short description;
-- CTA `Đặt vé`.
-
-Không dùng carousel tự chạy nhanh.
+Thanh mua vé nhanh gối lên mép dưới vùng banner ở desktop. Trên mobile thanh nằm sau banner, hiển thị theo hai cột khi đủ chiều rộng và nút mua vé chiếm một hàng. Trạng thái tải, lỗi và thử lại của suất chiếu được đọc từ API hiện tại.
 
 ## Movie Card
 

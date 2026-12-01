@@ -55,7 +55,10 @@ class CinemaArticleIT extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.content[0].body").doesNotExist());
         mvc.perform(get(PUBLIC).param("category", "NEWS")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(0));
-        mvc.perform(get(PUBLIC + "/{id}", id)).andExpect(status().isOk()).andExpect(jsonPath("$.body").value(BODY));
+        mvc.perform(get(PUBLIC + "/{id}", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.body").value(BODY))
+                .andExpect(jsonPath("$.coverUrl").value("/editorial/example.webp"))
+                .andExpect(jsonPath("$.sourceUrl").value("https://example.test/article"));
 
         mvc.perform(put(ADMIN + "/{id}", id).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
                         .content(article(false, 0)))
@@ -64,6 +67,27 @@ class CinemaArticleIT extends AbstractIntegrationTest {
                         .content(article(false, 1)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(2));
         mvc.perform(get(PUBLIC + "/{id}", id)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void hidesOtherCategoriesWithoutDeletingTheirContent() throws Exception {
+        UUID id = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO cinema_articles (id, category, title, summary, body, published_at, created_at, updated_at)
+                VALUES (?, 'NEWS', 'Legacy news', 'Summary', 'Saved body', now(), now(), now())
+                """, id);
+        String admin = bearer("SUPER_ADMIN");
+
+        mvc.perform(get(PUBLIC)).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(PUBLIC + "/{id}", id)).andExpect(status().isNotFound());
+        mvc.perform(get(ADMIN).header(AUTHORIZATION, admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(post(ADMIN).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
+                        .content(article(true, 0).replace("\"BLOG\"", "\"NEWS\"")))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("ARTICLE_CATEGORY_UNAVAILABLE"));
+        mvc.perform(post(ADMIN).header(AUTHORIZATION, admin).contentType(APPLICATION_JSON)
+                        .content(article(true, 0).replace("https://example.test/article", "javascript:alert(1)")))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("ARTICLE_SOURCE_INVALID"));
     }
 
     @Test
@@ -91,7 +115,8 @@ class CinemaArticleIT extends AbstractIntegrationTest {
     private static String article(boolean published, int version) {
         return """
                 {"category":"BLOG","title":"Chọn định dạng chiếu","summary":"Gợi ý cho buổi xem phim.",
-                 "body":"%s","published":%s,"version":%d}
+                 "body":"%s","coverUrl":"/editorial/example.webp","sourceUrl":"https://example.test/article",
+                 "published":%s,"version":%d}
                 """.formatted(BODY, published, version);
     }
 }

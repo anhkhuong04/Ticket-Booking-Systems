@@ -265,7 +265,7 @@ C14 Reset Password
 - Giúp user biết phim nổi bật.
 - Bắt đầu booking nhanh.
 - Khám phá phim đang chiếu / sắp chiếu.
-- Xem các chi nhánh.
+- Đọc bài mới trong Blog điện ảnh.
 
 ## 6.2. Desktop
 
@@ -292,14 +292,10 @@ C14 Reset Password
 │  [ Movie ]   [ Movie ]   [ Movie ]   [ Movie ]   [ Movie ]                │
 │                                                                            │
 ├────────────────────────────────────────────────────────────────────────────┤
-│  GÓC ĐIỆN ẢNH   Tất cả / Blog / Bình luận / Tin              Xem tất cả → │
+│  BLOG ĐIỆN ẢNH                                               Xem tất cả → │
 │                                                                            │
 │  [ Bài viết ]      [ Bài viết ]      [ Bài viết ]                         │
 │                                                                            │
-├────────────────────────────────────────────────────────────────────────────┤
-│  RẠP LAK                                                                   │
-│                                                                            │
-│  [ Cinema Card ]   [ Cinema Card ]   [ Cinema Card ]                       │
 ├────────────────────────────────────────────────────────────────────────────┤
 │ Footer                                                                     │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -333,13 +329,8 @@ C14 Reset Password
 │ [Movie] [Movie]              │
 │ [Movie] [Movie]              │
 ├──────────────────────────────┤
-│ Góc điện ảnh       Xem tất cả│
-│ Tất cả / Blog / Bình luận…   │
+│ Blog điện ảnh      Xem tất cả│
 │ [Bài viết]                   │
-├──────────────────────────────┤
-│ Rạp LAK                      │
-│ [Cinema Card]                │
-│ [Cinema Card]                │
 └──────────────────────────────┘
 ```
 
@@ -364,9 +355,9 @@ Không thể tải danh sách phim.
 
 ---
 
-# C18 — Góc điện ảnh
+# C18 — Blog điện ảnh
 
-Header dùng chung → tiêu đề Góc điện ảnh → bộ lọc chuyên mục → lưới bài viết → phân trang → footer. Lưới thu về một cột trên mobile. Thẻ bài viết gồm ảnh bìa tùy chọn, chuyên mục, ngày, tiêu đề và tóm tắt. Chi tiết hiển thị liên kết về chuyên mục, tiêu đề, tóm tắt, ảnh bìa nếu có và nội dung một cột.
+Header dùng chung → tiêu đề Blog điện ảnh → lưới bài viết → phân trang → footer. Lưới thu về một cột trên mobile. Thẻ bài viết gồm ảnh bìa tùy chọn, ngày, tiêu đề và tóm tắt. Chi tiết hiển thị liên kết về Blog, tiêu đề, tóm tắt, ảnh bìa, nội dung một cột và nguồn tham khảo nếu có.
 
 ---
 
@@ -1543,9 +1534,9 @@ Create/edit dùng page hoặc large modal/drawer tùy complexity; không dùng m
 
 ---
 
-# A02c — Quản lý Góc điện ảnh
+# A02c — Quản lý Blog điện ảnh
 
-`/admin/articles` (Super Admin). Header với nút Viết bài → danh sách gồm tiêu đề, chuyên mục, trạng thái và thao tác → phân trang. Dialog tạo hoặc sửa gồm tiêu đề, chuyên mục, tóm tắt, nội dung, ảnh bìa tùy chọn và thao tác lưu hoặc xuất bản theo trạng thái.
+`/admin/articles` (Super Admin). Header với nút Viết bài → danh sách gồm tiêu đề, trạng thái và thao tác → phân trang. Dialog tạo hoặc sửa gồm tiêu đề, tóm tắt, nội dung, nguồn tham khảo và ảnh bìa tùy chọn, cùng thao tác lưu hoặc xuất bản theo trạng thái.
 
 ---
 

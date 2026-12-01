@@ -51,7 +51,7 @@ function App() {
       <Route path="/movies/:movieId/showtimes" element={<ShowtimeSelectionPage />} />
       <Route path="/cinemas" element={<CinemasPage />} />
       <Route path="/goc-dien-anh" element={<EditorialIndexPage />} />
-      <Route path="/goc-dien-anh/chuyen-muc/:category" element={<EditorialIndexPage />} />
+      <Route path="/goc-dien-anh/chuyen-muc/blog" element={<Navigate to="/goc-dien-anh" replace />} />
       <Route path="/goc-dien-anh/:articleId" element={<EditorialArticlePage />} />
       <Route element={<ProtectedRoute roles={['CUSTOMER']} />}><Route path="/me" element={<UserDashboardPage />} /></Route>
       <Route element={<ProtectedRoute roles={['CUSTOMER']} />}><Route path="/me/bookings" element={<BookingHistoryPage />} /></Route>

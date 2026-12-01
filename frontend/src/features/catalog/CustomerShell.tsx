@@ -4,7 +4,7 @@ import { ChevronDown, LayoutDashboard, LogOut, Search, Ticket, UserRound, Receip
 import { useTranslation } from 'react-i18next'
 import '../../i18n'
 import { useAuth } from '../auth/AuthProvider'
-import { articleCategories, editorialPath } from '../editorial/editorialApi'
+import { editorialPath } from '../editorial/editorialApi'
 import logo from '../../assets/logo-banners/logo.png'
 import { LanguageSwitcher } from '../../shared/i18n/LanguageSwitcher'
 
@@ -15,13 +15,8 @@ const siteSections = [
     { label: 'comingSoon', to: '/movies?status=COMING_SOON' },
     { label: 'editorialGenres', to: '/movies#bo-loc-phim' },
   ] },
-  { label: 'editorial', path: editorialPath(), items: [
-    { label: 'editorialAll', to: editorialPath() },
-    ...articleCategories.map((category) => ({ label: category.label, to: editorialPath(category) })),
-  ] },
-  { label: 'cinemas', path: '/cinemas', items: [
-    { label: 'lakCinemas', to: '/cinemas' },
-    { label: 'quickBooking', to: quickBookingPath },
+  { label: 'editorial', path: editorialPath, items: [
+    { label: 'editorialBlog', to: editorialPath },
   ] },
 ]
 
@@ -165,7 +160,7 @@ export function CustomerShell() {
               <Link className="catalog-text-action" to="/movies?status=NOW_SHOWING">{t('nowShowing')}</Link>
               <Link className="catalog-text-action" to="/movies?status=COMING_SOON">{t('comingSoon')}</Link>
               <Link className="catalog-text-action" to="/cinemas">{t('cinemas')}</Link>
-              <Link className="catalog-text-action" to={editorialPath()}>{t('editorial')}</Link>
+              <Link className="catalog-text-action" to={editorialPath}>{t('editorialBlog')}</Link>
             </nav>
           </div>
           <div>

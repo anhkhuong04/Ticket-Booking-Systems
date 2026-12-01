@@ -86,9 +86,9 @@ public class CinemaArticleController {
 
     record ArticleRequest(@NotNull CinemaArticle.Category category, @NotBlank @Size(max = 180) String title,
             @NotBlank @Size(max = 320) String summary, @NotBlank @Size(max = 20000) String body,
-            @Size(max = 2048) String coverUrl, boolean published, @NotNull @Min(0) Integer version) {
+            @Size(max = 2048) String coverUrl, @Size(max = 2048) String sourceUrl, boolean published, @NotNull @Min(0) Integer version) {
         CinemaArticle.Write toWrite() {
-            return new CinemaArticle.Write(category, title, summary, body, coverUrl, published);
+            return new CinemaArticle.Write(category, title, summary, body, coverUrl, sourceUrl, published);
         }
     }
 }

@@ -541,9 +541,9 @@ Route mô phỏng được bật mặc định trong profile local và bị vô 
 | `GET`, `POST` | `/api/admin/editorial/articles` | `SUPER_ADMIN` |
 | `GET`, `PUT` | `/api/admin/editorial/articles/{id}` | `SUPER_ADMIN` |
 
-- Module catalog lưu bài viết trong PostgreSQL (`cinema_articles`, migration `V30`). Chuyên mục gồm `BLOG`, `REVIEW`, `NEWS`.
-- Danh sách trả `PageResponse`, nhận `page` từ 0 và `size` từ 1 đến 100. Danh sách công khai hỗ trợ `category`, sắp theo ngày xuất bản mới nhất và chỉ trả tóm tắt. Chi tiết công khai trả `404` nếu bài chưa xuất bản, đã gỡ hoặc không tồn tại.
-- Dữ liệu ghi gồm `category`, `title` (180 ký tự), `summary` (320), `body` (20.000, văn bản thuần), `coverUrl` (HTTPS, tùy chọn), `published` và `version`. Tạo bài trả `201`. Khi cập nhật, phiên bản cũ trả `409 ARTICLE_VERSION_CONFLICT`. Ảnh bìa có URL không hợp lệ trả `422`.
+- Module catalog lưu bài viết trong PostgreSQL (`cinema_articles`, migration `V30`). Migration `V31` bổ sung nguồn tham khảo và ba bài Blog ban đầu. API công khai và quản trị chỉ hiển thị `BLOG`. Các bản ghi `REVIEW` và `NEWS` cũ vẫn được lưu.
+- Danh sách trả `PageResponse`, nhận `page` từ 0 và `size` từ 1 đến 100. Danh sách công khai sắp theo ngày xuất bản mới nhất và chỉ trả tóm tắt. Bộ lọc `category` cũ với `REVIEW` hoặc `NEWS` trả danh sách rỗng. Chi tiết công khai trả `404` nếu bài nằm ngoài Blog, chưa xuất bản, đã gỡ hoặc không tồn tại.
+- Dữ liệu ghi gồm `category: BLOG`, `title` (180 ký tự), `summary` (320), `body` (20.000, văn bản thuần), `coverUrl`, `sourceUrl`, `published` và `version`. Hai URL là tùy chọn. Ảnh bìa dùng HTTPS hoặc đường dẫn ảnh cục bộ `/editorial/<tên-ảnh>.webp`. Nguồn tham khảo dùng HTTPS và xuất hiện trong chi tiết. Tạo bài trả `201`. Khi cập nhật, phiên bản cũ trả `409 ARTICLE_VERSION_CONFLICT`. URL không hợp lệ hoặc ghi chuyên mục đã bỏ trả `422`.
 - Xuất bản đặt `published_at` theo đồng hồ máy chủ. Gỡ xuất bản xóa mốc này nhưng giữ nội dung dưới dạng bản nháp. Tạo hoặc cập nhật bài ghi audit cùng giao dịch.
 
 ### Admin

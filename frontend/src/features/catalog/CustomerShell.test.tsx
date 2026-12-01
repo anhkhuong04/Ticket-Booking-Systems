@@ -17,7 +17,7 @@ function renderShell() {
       <Route path="/me" element={<h1>Trang tài khoản</h1>} />
       <Route path="/admin" element={<h1>Trang quản trị</h1>} />
       <Route path="/movies" element={<h1>Danh sách phim</h1>} />
-      <Route path="/goc-dien-anh/chuyen-muc/:category" element={<h1>Chuyên mục điện ảnh</h1>} />
+      <Route path="/goc-dien-anh" element={<h1>Blog điện ảnh</h1>} />
     </Route>
   </Routes></MemoryRouter>)
 }
@@ -67,20 +67,22 @@ describe('CustomerShell', () => {
     expect(screen.getByRole('heading', { name: 'Danh sách phim' })).toBeInTheDocument()
   })
 
-  it('returns focus on Escape and opens the selected editorial category', () => {
+  it('offers only the blog in the editorial disclosure and returns focus on Escape', () => {
     renderShell()
     const editorial = screen.getAllByRole('button', { name: 'Góc điện ảnh' })[0]
     fireEvent.click(editorial)
-    const reviews = screen.getByRole('link', { name: 'Bình luận phim' })
-    reviews.focus()
-    fireEvent.keyDown(reviews, { key: 'Escape' })
+    const options = document.getElementById(editorial.getAttribute('aria-controls')!)!
+    expect(Array.from(options.querySelectorAll('a'), (link) => link.textContent)).toEqual(['Blog điện ảnh'])
+    const blog = options.querySelector('a')!
+    blog.focus()
+    fireEvent.keyDown(blog, { key: 'Escape' })
     expect(editorial).toHaveFocus()
     expect(editorial).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('link', { name: 'Bình luận phim' })).not.toBeInTheDocument()
+    expect(options).toHaveAttribute('hidden')
 
     fireEvent.click(editorial)
-    fireEvent.click(screen.getByRole('link', { name: 'Tin điện ảnh' }))
-    expect(screen.getByRole('heading', { name: 'Chuyên mục điện ảnh' })).toBeInTheDocument()
+    fireEvent.click(blog)
+    expect(screen.getByRole('heading', { name: 'Blog điện ảnh' })).toBeInTheDocument()
     expect(editorial).toHaveAttribute('aria-expanded', 'false')
   })
 })

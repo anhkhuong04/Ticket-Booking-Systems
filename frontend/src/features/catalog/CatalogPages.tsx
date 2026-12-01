@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock3, MapPin, Pause, Play, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -118,24 +118,12 @@ function ErrorBlock({ retry }: { retry: () => void }) {
   </div>
 }
 
-function CatalogSection({ title, to, children }: { title: string; to: string; children: ReactNode }) {
-  const { t } = useTranslation()
-  return <section className="catalog-section">
-    <header className="catalog-section-heading">
-      <h2 className="catalog-section-title">{title}</h2>
-      <Link className="catalog-text-action" to={to}>{t('all')} <ArrowRight size={18} aria-hidden="true" /></Link>
-    </header>
-    {children}
-  </section>
-}
-
 export function HomePage() {
   const { t } = useTranslation()
   const [season, setSeason] = useState<'NOW_SHOWING' | 'COMING_SOON'>('NOW_SHOWING')
   const banners = useCatalogQuery(getHomeBanners)
   const nowShowing = useCatalogQuery(loadNowShowing)
   const comingSoon = useCatalogQuery(loadComingSoon)
-  const cinemas = useCatalogQuery(getCinemas)
   const selected = season === 'NOW_SHOWING' ? nowShowing : comingSoon
 
   return <main className="catalog-page">
@@ -159,9 +147,6 @@ export function HomePage() {
             ? <MovieGrid movies={selected.state.data} /> : <p className="catalog-message">{t(season === 'NOW_SHOWING' ? 'noNowShowing' : 'noComingSoon')}</p>}
       </section>
       <EditorialPreview />
-      <CatalogSection title={t('lakCinemas')} to="/cinemas">
-        <CinemaList state={cinemas.state} retry={cinemas.retry} limit={3} heading="h3" />
-      </CatalogSection>
     </div>
   </main>
 }
@@ -330,11 +315,9 @@ export function MovieDetailPage() {
   </main>
 }
 
-function CinemaList({ state, retry, limit, heading: Heading }: {
+function CinemaList({ state, retry }: {
   state: ApiQueryState<Cinema[]>
   retry: () => void
-  limit?: number
-  heading: 'h2' | 'h3'
 }) {
   const { t } = useTranslation()
   if (state.kind === 'loading') return <div className="catalog-cinema-grid" aria-hidden="true">
@@ -344,9 +327,9 @@ function CinemaList({ state, retry, limit, heading: Heading }: {
   if (!state.data.length) return <p className="catalog-message">{t('noCinemas')}</p>
 
   return <ul className="catalog-cinema-grid">
-    {state.data.slice(0, limit ?? state.data.length).map((cinema) => <li key={cinema.id}>
+    {state.data.map((cinema) => <li key={cinema.id}>
       <MapPin size={21} aria-hidden="true" />
-      <Heading>{cinema.name}</Heading>
+      <h2>{cinema.name}</h2>
       <p>{cinema.address}</p>
     </li>)}
   </ul>
@@ -358,11 +341,11 @@ export function CinemasPage() {
 
   return <main className="catalog-page catalog-container catalog-index">
     <header className="catalog-directory-heading">
-      <h1 className="catalog-title">{t('lakCinemas')}</h1>
+      <h1 className="catalog-title">{t('cinemaDirectory')}</h1>
       {state.kind === 'loaded' && state.data.length > 0 && <p className="catalog-result-count">
         {t('cinemaCount', { count: state.data.length })}
       </p>}
     </header>
-    <CinemaList state={state} retry={retry} heading="h2" />
+    <CinemaList state={state} retry={retry} />
   </main>
 }

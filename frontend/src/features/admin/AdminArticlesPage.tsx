@@ -3,7 +3,7 @@ import { FilePlus, ImagePlus } from 'lucide-react'
 import { useCallback, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { articleCategories, editorialPath, getAdminArticle, listAdminArticles, saveArticle, type Article } from '../editorial/editorialApi'
+import { editorialPath, getAdminArticle, listAdminArticles, saveArticle, type Article } from '../editorial/editorialApi'
 import { AdminDialog } from './AdminDialog'
 import { AdminPage, LoadingRows, Notice, Pagination } from './AdminUi'
 import { MAX_MOVIE_MEDIA_BYTES, uploadMovieMedia } from './adminApi'
@@ -22,7 +22,7 @@ export function AdminArticlesPage() {
     query.reload()
   }
 
-  return <AdminPage title={t('editorial')} action={<button type="button" className="primary-button gap-2" onClick={() => { setNotice(''); setEditor({}) }}>
+  return <AdminPage title={t('editorialBlog')} action={<button type="button" className="primary-button gap-2" onClick={() => { setNotice(''); setEditor({}) }}>
     <FilePlus size={18} aria-hidden="true" />{t('editorialNew')}
   </button>}>
     {notice && <p role="status" className="text-sm font-medium text-text-primary">{notice}</p>}
@@ -33,13 +33,12 @@ export function AdminArticlesPage() {
         {query.data.content.map((article) => <li key={article.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
           <div className="min-w-0">
             <h2 className="font-semibold [overflow-wrap:anywhere]">{article.title}</h2>
-            <p className="mt-1 text-sm text-text-secondary">{t(articleCategories.find((item) => item.value === article.category)?.label ?? 'editorial')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`status-badge ${article.publishedAt ? 'status-success' : 'status-neutral'}`}>
               {t(article.publishedAt ? 'editorialPublished' : 'editorialDraft')}
             </span>
-            {article.publishedAt && <Link className="secondary-button" to={`${editorialPath()}/${article.id}`}>{t('editorialRead')}</Link>}
+            {article.publishedAt && <Link className="secondary-button" to={`${editorialPath}/${article.id}`}>{t('editorialRead')}</Link>}
             <button type="button" className="secondary-button" onClick={() => { setNotice(''); setEditor({ id: article.id }) }}>
               {t('editorialEdit')}
             </button>
@@ -90,11 +89,11 @@ function ArticleForm({ article, onClose, onSave }: { article?: Article; onClose:
     event.preventDefault()
     if (pending.current) return
     const form = new FormData(event.currentTarget)
-    const category = articleCategories.find((item) => item.value === form.get('category'))
     const title = String(form.get('title') ?? '').trim()
     const summary = String(form.get('summary') ?? '').trim()
     const body = String(form.get('body') ?? '').trim()
-    if (!category || !title || !summary || !body) {
+    const sourceUrl = String(form.get('sourceUrl') ?? '').trim() || null
+    if (!title || !summary || !body) {
       setError(t('editorialMissingFields'))
       return
     }
@@ -104,10 +103,14 @@ function ArticleForm({ article, onClose, onSave }: { article?: Article; onClose:
     setError('')
     setSaving(true)
     try {
-      onSave(await saveArticle({ title, summary, body, category: category.value, coverUrl: cover.trim() || null, published, version: article?.version ?? 0 }, article?.id))
+      onSave(await saveArticle({ title, summary, body, category: 'BLOG', coverUrl: cover.trim() || null, sourceUrl, published, version: article?.version ?? 0 }, article?.id))
     } catch (failure) {
-      const status = isAxiosError(failure) ? failure.response?.status : undefined
-      setError(t(status === 409 ? 'editorialConflict' : status === 422 ? 'editorialInvalidCover' : 'editorialSaveError'))
+      const response = isAxiosError<{ code?: string }>(failure) ? failure.response : undefined
+      const code = response?.data?.code
+      if (response?.status === 409) setError(t('editorialConflict'))
+      else if (code === 'ARTICLE_COVER_INVALID') setError(t('editorialInvalidCover'))
+      else if (code === 'ARTICLE_SOURCE_INVALID') setError(t('editorialInvalidSource'))
+      else setError(t('editorialSaveError'))
     } finally {
       setSaving(false)
       pending.current = false
@@ -126,20 +129,19 @@ function ArticleForm({ article, onClose, onSave }: { article?: Article; onClose:
       <label className="grid gap-1.5 text-sm font-semibold">{t('editorialTitle')}
         <input className="control" name="title" maxLength={180} defaultValue={article?.title} required disabled={busy} />
       </label>
-      <label className="grid gap-1.5 text-sm font-semibold">{t('editorialCategories')}
-        <select className="control" name="category" defaultValue={article?.category ?? 'BLOG'} disabled={busy}>
-          {articleCategories.map((category) => <option value={category.value} key={category.value}>{t(category.label)}</option>)}
-        </select>
-      </label>
       <label className="grid gap-1.5 text-sm font-semibold">{t('editorialSummary')}
         <textarea className="control" name="summary" rows={2} maxLength={320} required defaultValue={article?.summary} disabled={busy} />
       </label>
       <label className="grid gap-1.5 text-sm font-semibold">{t('editorialBody')}
         <textarea className="control" name="body" rows={8} maxLength={20000} required defaultValue={article?.body} disabled={busy} />
       </label>
+      <label className="grid gap-1.5 text-sm font-semibold">{t('editorialSource')}
+        <input className="control" name="sourceUrl" type="url" defaultValue={article?.sourceUrl ?? ''}
+          maxLength={2048} placeholder="https://" disabled={busy} />
+      </label>
       <div className="flex flex-wrap items-end gap-3">
         <label className="grid min-w-48 flex-1 gap-1.5 text-sm font-semibold">{t('editorialCover')}
-          <input className="control" type="url" value={cover} onChange={(event) => setCover(event.target.value)} maxLength={2048}
+          <input className="control" value={cover} onChange={(event) => setCover(event.target.value)} maxLength={2048}
             placeholder="https://" disabled={busy} />
         </label>
         <label className="secondary-button cursor-pointer gap-2 focus-within:outline-2 focus-within:outline-info">

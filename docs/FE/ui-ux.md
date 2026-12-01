@@ -164,9 +164,7 @@ Home
 │
 ├── Cinemas
 ├── Góc điện ảnh
-│   ├── Blog điện ảnh
-│   ├── Bình luận phim
-│   └── Tin điện ảnh
+│   └── Blog điện ảnh
 │
 └── Account
     ├── Dashboard
@@ -241,7 +239,7 @@ Routes dưới đây là contract frontend đề xuất cho implementation.
 | C15 | Profile | `/me/profile` | Yes | P1 |
 | C16 | User Dashboard | `/me` | Yes (`CUSTOMER`) | P1 |
 | C17 | Booking History | `/me/bookings` | Yes (`CUSTOMER`) | P1 |
-| C18 | Góc điện ảnh | `/goc-dien-anh`, `/goc-dien-anh/chuyen-muc/:category`, `/goc-dien-anh/:articleId` | No | P1 |
+| C18 | Blog điện ảnh | `/goc-dien-anh`, `/goc-dien-anh/:articleId` | No | P1 |
 
 ---
 
@@ -428,7 +426,7 @@ Không dùng shadow dày cho card thông thường.
 Desktop:
 
 ```text
-Logo | Phim ▾ | Góc điện ảnh ▾ | Rạp ▾ | Tìm kiếm | Tài khoản | Đặt vé ngay
+Logo | Phim ▾ | Góc điện ảnh ▾ | Tìm kiếm | Tài khoản | Đặt vé ngay
 ```
 
 Yêu cầu:
@@ -548,10 +546,8 @@ Giúp người dùng nhanh chóng:
 │ Phim    Đang chiếu / Sắp chiếu                    Tất cả →  │
 │ [Movie] [Movie] [Movie] [Movie]                             │
 ├──────────────────────────────────────────────────────────────┤
-│ Góc điện ảnh         Tất cả / Blog / Bình luận / Tin       │
-│ Bài viết mới trong chuyên mục                             │
-├──────────────────────────────────────────────────────────────┤
-│ Cinemas                                                     │
+│ Blog điện ảnh                                    Tất cả →  │
+│ [Bài viết] [Bài viết] [Bài viết]                           │
 ├──────────────────────────────────────────────────────────────┤
 │ Footer                                                      │
 └──────────────────────────────────────────────────────────────┘
@@ -600,9 +596,9 @@ Mobile:
 
 ---
 
-# C18 — Góc điện ảnh
+# C18 — Blog điện ảnh
 
-Trang chủ giới thiệu tối đa ba bài mới trong chuyên mục đang chọn. Trang Góc điện ảnh có đường dẫn riêng cho mỗi chuyên mục và danh sách phân trang, sắp bài mới nhất trước. Mỗi bài có tiêu đề, tóm tắt, chuyên mục, ngày xuất bản và ảnh bìa nếu có. Trang chi tiết ưu tiên một cột đọc với lối quay về chuyên mục. Danh sách và chi tiết có trạng thái tải, rỗng hoặc lỗi tương ứng.
+Trang chủ giới thiệu tối đa ba bài mới. Menu Góc điện ảnh chỉ có lối vào Blog điện ảnh. Blog có danh sách phân trang, sắp bài mới nhất trước. Mỗi bài có tiêu đề, tóm tắt, ngày xuất bản và ảnh bìa nếu có. Trang chi tiết ưu tiên một cột đọc với lối quay về Blog và liên kết nguồn nếu có. Danh sách và chi tiết có trạng thái tải, rỗng hoặc lỗi tương ứng.
 
 ---
 
@@ -1355,9 +1351,9 @@ Chỉ Super Admin thấy mục này. Danh sách có ảnh xem trước, phim ho�
 
 ---
 
-# A02c — Quản lý Góc điện ảnh (`/admin/articles`)
+# A02c — Quản lý Blog điện ảnh (`/admin/articles`)
 
-Super Admin xem bài theo trạng thái, mở bài đã xuất bản và tạo hoặc sửa bài trong dialog. Form gồm chuyên mục, tiêu đề, tóm tắt, nội dung văn bản và ảnh bìa tùy chọn. Từ bản nháp có thể lưu nháp hoặc xuất bản. Với bài công khai, thao tác lưu giữ trạng thái xuất bản và thao tác gỡ đưa bài về nháp. Xung đột phiên bản yêu cầu mở lại bài trước khi sửa tiếp.
+Super Admin xem bài theo trạng thái, mở bài đã xuất bản và tạo hoặc sửa bài trong dialog. Form gồm tiêu đề, tóm tắt, nội dung văn bản, ảnh bìa và liên kết nguồn tùy chọn. Từ bản nháp có thể lưu nháp hoặc xuất bản. Với bài công khai, thao tác lưu giữ trạng thái xuất bản và thao tác gỡ đưa bài về nháp. Xung đột phiên bản yêu cầu mở lại bài trước khi sửa tiếp.
 
 ---
 

@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, Clock3, Film, MapPin, Ticket } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,7 @@ import { getOpenShowtimes, getShowtimeAvailability, type Showtime, type Showtime
 type LoadState<T> = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded'; data: T } | { kind: 'error' }
 
 const vietnamZone = 'Asia/Ho_Chi_Minh'
-export function QuickBooking({ overlapHero = false }: { overlapHero?: boolean }) {
+export function QuickBooking() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const dateFormatter = useMemo(() => new Intl.DateTimeFormat(displayLocale(i18n.language), { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: vietnamZone }), [i18n.language])
@@ -91,24 +91,46 @@ export function QuickBooking({ overlapHero = false }: { overlapHero?: boolean })
     setShowtimes(value ? { kind: 'loading' } : { kind: 'idle' })
   }
 
-  return <section className={`relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 ${overlapHero ? '-mt-10 sm:-mt-14' : 'mt-8'}`} aria-labelledby="quick-booking-title">
-    <div className="rounded-xl border border-border bg-surface p-5 shadow-lg shadow-slate-900/10 sm:p-6">
-      <div className="flex items-start gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary" aria-hidden="true"><Ticket size={22} /></span>
-        <div><h2 id="quick-booking-title" className="text-lg font-semibold text-text-primary">{t('quickBooking')}</h2><p className="mt-1 text-sm text-text-secondary">{t('quickBookingHint')}</p></div>
-      </div>
-
-      <form className="mt-5 grid gap-3 lg:grid-cols-[1.15fr_1.15fr_0.9fr_0.9fr_auto] lg:items-center" onSubmit={(event) => { event.preventDefault(); if (showtimeId) navigate(`/showtimes/${showtimeId}/seats`) }}>
-        <label className="relative block"><span className="sr-only">{t('chooseMovie')}</span><Film className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" size={18} aria-hidden="true" /><select aria-label={t('chooseMovie')} className="control quick-booking-select min-h-12 w-full appearance-none" value={movieId} disabled={movies.kind === 'loading' || movies.kind === 'error'} onChange={(event) => changeMovie(event.target.value)}><option value="">{t('chooseMovie')}</option>{movies.kind === 'loaded' && movies.data.map((movie) => <option key={movie.id} value={movie.id}>{movie.title}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted" size={18} aria-hidden="true" /></label>
-        <label className="relative block"><span className="sr-only">{t('chooseCinema')}</span><MapPin className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" size={18} aria-hidden="true" /><select aria-label={t('chooseCinema')} className="control quick-booking-select min-h-12 w-full appearance-none" value={cinemaId} disabled={!movieId || availability.kind !== 'loaded' || cinemas.length === 0} onChange={(event) => changeCinema(event.target.value)}><option value="">{availability.kind === 'loading' ? t('loadingCinemas') : t('chooseCinema')}</option>{cinemas.map((cinema) => <option key={cinema.cinemaId} value={cinema.cinemaId}>{cinema.cinemaName}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted" size={18} aria-hidden="true" /></label>
-        <label className="relative block"><span className="sr-only">{t('chooseDate')}</span><CalendarDays className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" size={18} aria-hidden="true" /><select aria-label={t('chooseDate')} className="control quick-booking-select min-h-12 w-full appearance-none" value={date} disabled={!cinemaId || dates.length === 0} onChange={(event) => changeDate(event.target.value)}><option value="">{t('chooseDate')}</option>{dates.map((value) => <option key={value} value={value}>{formatDate(value)}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted" size={18} aria-hidden="true" /></label>
-        <label className="relative block"><span className="sr-only">{t('chooseSession')}</span><Clock3 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-primary" size={18} aria-hidden="true" /><select aria-label={t('chooseSession')} className="control quick-booking-select min-h-12 w-full appearance-none" value={showtimeId} disabled={!date || showtimes.kind !== 'loaded' || availableShowtimes.length === 0} onChange={(event) => setShowtimeId(event.target.value)}><option value="">{showtimes.kind === 'loading' ? t('loadingSessions') : t('chooseSession')}</option>{availableShowtimes.map((showtime) => <option key={showtime.id} value={showtime.id}>{formatShowtime(showtime)}</option>)}</select><ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted" size={18} aria-hidden="true" /></label>
-        <button type="submit" disabled={!showtimeId} className="primary-button min-h-12 whitespace-nowrap px-5 disabled:cursor-not-allowed disabled:opacity-50">{t('quickBuy')}</button>
-      </form>
-
-      <div className="mt-3 min-h-5 text-sm" aria-live="polite">
-        {statusMessage && <p className="text-text-secondary">{statusMessage}{movies.kind === 'error' && <button type="button" className="ml-2 font-semibold text-primary underline" onClick={() => { setMovies({ kind: 'loading' }); setMovieRetry((value) => value + 1) }}>{t('retry')}</button>}{availability.kind === 'error' && <button type="button" className="ml-2 font-semibold text-primary underline" onClick={() => { setAvailability({ kind: 'loading' }); setAvailabilityRetry((value) => value + 1) }}>{t('retry')}</button>}{showtimes.kind === 'error' && <button type="button" className="ml-2 font-semibold text-primary underline" onClick={() => { setShowtimes({ kind: 'loading' }); setShowtimeRetry((value) => value + 1) }}>{t('retry')}</button>}</p>}
-      </div>
+  return <section className="catalog-quick" aria-labelledby="quick-booking-title">
+    <h2 id="quick-booking-title" className="catalog-section-title">{t('quickBooking')}</h2>
+    <form className="catalog-quick-form" onSubmit={(event) => { event.preventDefault(); if (showtimeId) navigate(`/showtimes/${showtimeId}/seats`) }}>
+      <label>
+        <span>{t('quickMovieField')}</span>
+        <select aria-label={t('chooseMovie')} className="control" value={movieId} disabled={movies.kind !== 'loaded'} onChange={(event) => changeMovie(event.target.value)}>
+          <option value="">{t('chooseMovie')}</option>
+          {movies.kind === 'loaded' && movies.data.map((movie) => <option key={movie.id} value={movie.id}>{movie.title}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>{t('cinemas')}</span>
+        <select aria-label={t('chooseCinema')} className="control" value={cinemaId} disabled={!movieId || availability.kind !== 'loaded' || !cinemas.length} onChange={(event) => changeCinema(event.target.value)}>
+          <option value="">{availability.kind === 'loading' ? t('loadingCinemas') : t('chooseCinema')}</option>
+          {cinemas.map((cinema) => <option key={cinema.cinemaId} value={cinema.cinemaId}>{cinema.cinemaName}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>{t('quickDateField')}</span>
+        <select aria-label={t('chooseDate')} className="control" value={date} disabled={!cinemaId || !dates.length} onChange={(event) => changeDate(event.target.value)}>
+          <option value="">{t('chooseDate')}</option>
+          {dates.map((value) => <option key={value} value={value}>{formatDate(value)}</option>)}
+        </select>
+      </label>
+      <label>
+        <span>{t('quickShowtimeField')}</span>
+        <select aria-label={t('chooseSession')} className="control" value={showtimeId} disabled={!date || showtimes.kind !== 'loaded' || !availableShowtimes.length} onChange={(event) => setShowtimeId(event.target.value)}>
+          <option value="">{showtimes.kind === 'loading' ? t('loadingSessions') : t('quickTimePlaceholder')}</option>
+          {availableShowtimes.map((showtime) => <option key={showtime.id} value={showtime.id}>{formatShowtime(showtime)}</option>)}
+        </select>
+      </label>
+      <button type="submit" disabled={!showtimeId} className="primary-button gap-2 whitespace-nowrap">
+        {t('quickBuy')} <ArrowRight size={18} aria-hidden="true" />
+      </button>
+    </form>
+    <div className="catalog-quick-status" aria-live="polite">
+      {statusMessage && <p>{statusMessage}</p>}
+      {movies.kind === 'error' && <button type="button" className="catalog-text-action" onClick={() => { setMovies({ kind: 'loading' }); setMovieRetry((value) => value + 1) }}>{t('retry')}</button>}
+      {availability.kind === 'error' && <button type="button" className="catalog-text-action" onClick={() => { setAvailability({ kind: 'loading' }); setAvailabilityRetry((value) => value + 1) }}>{t('retry')}</button>}
+      {showtimes.kind === 'error' && <button type="button" className="catalog-text-action" onClick={() => { setShowtimes({ kind: 'loading' }); setShowtimeRetry((value) => value + 1) }}>{t('retry')}</button>}
     </div>
   </section>
 }

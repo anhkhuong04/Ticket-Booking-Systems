@@ -47,6 +47,13 @@ const extraTranslations = {
 } as const
 for (const language of ['vi', 'en'] as const) i18n.addResourceBundle(language, 'translation', extraTranslations[language], true, true)
 
+const catalogTranslations = {
+  vi: { quickMovieField: 'Phim', quickDateField: 'Ngày xem', quickShowtimeField: 'Suất chiếu', quickTimePlaceholder: 'Chọn giờ', catalogFilters: 'Bộ lọc', closeCatalogFilters: 'Đóng bộ lọc', pauseBanners: 'Dừng tự động chuyển banner', resumeBanners: 'Tiếp tục tự động chuyển banner', filmCount: '{{count}} phim', cinemaCount: '{{count}} rạp', chooseMovieShowtime: 'Chọn suất chiếu' },
+  en: { quickMovieField: 'Movie', quickDateField: 'Date', quickShowtimeField: 'Showtime', quickTimePlaceholder: 'Choose a time', catalogFilters: 'Filters', closeCatalogFilters: 'Close filters', pauseBanners: 'Pause banner rotation', resumeBanners: 'Resume banner rotation', filmCount_one: '{{count}} film', filmCount_other: '{{count}} films', cinemaCount_one: '{{count}} cinema', cinemaCount_other: '{{count}} cinemas', chooseMovieShowtime: 'Choose showtime' },
+}
+
+for (const language of ['vi', 'en'] as const) i18n.addResourceBundle(language, 'translation', catalogTranslations[language], true)
+
 i18n.on('languageChanged', (language) => {
   document.documentElement.lang = language === 'en' ? 'en' : 'vi'
   document.title = i18n.t('appTitle')

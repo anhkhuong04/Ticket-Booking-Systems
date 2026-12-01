@@ -511,7 +511,7 @@ Frontend không tự suy đoán trạng thái payment.
 
 # C01 — Home
 
-Banner chính lấy từ `/api/home/banners`. Ảnh ngang dùng `object-contain` để giữ độ nét và tỷ lệ; banner video dùng trailer của phim, phát bằng thao tác người xem với controls và không tự bật âm thanh. Carousel chuyển sau 7 giây, dừng khi video phát; với `prefers-reduced-motion`, không tự chuyển. Nút điều hướng ở hai cạnh, chỉ hiển thị khi có nhiều banner. CTA dẫn đến phim liên kết. Loading có skeleton, lỗi có retry, danh sách rỗng thì bỏ hero.
+Banner chính lấy từ `/api/home/banners`. Banner ảnh độc lập giữ khung ngang trên mobile và dùng `object-contain`. Banner phim có tên, thông tin ngắn và CTA. Trailer có controls và phát theo thao tác người xem. Carousel chuyển sau 7 giây, tạm dừng khi người xem tương tác hoặc video đang phát, có nút dừng riêng và tôn trọng `prefers-reduced-motion`. Loading có skeleton, lỗi có retry, danh sách rỗng thì bỏ hero.
 
 
 ## Objective

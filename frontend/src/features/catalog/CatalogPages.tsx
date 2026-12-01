@@ -1,153 +1,380 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock3, MapPin, Pause, Play, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { displayLocale } from '../../i18n'
-import { getCinemas, getGenres, getMovie, getMovies, type Cinema, type Genre, type Movie, type MovieDetail, type MoviePage } from './catalogApi'
-import { QuickBooking } from '../showtime/QuickBooking'
-import { getHomeBanners, type HomeBanner } from './bannerApi'
 import { ProfileAgeAdvisory } from '../account/ageAdvisory'
 import { MovieShowtimes } from '../showtime/MovieShowtimes'
+import { QuickBooking } from '../showtime/QuickBooking'
+import { getHomeBanners, type HomeBanner } from './bannerApi'
+import { getCinemas, getGenres, getMovie, getMovies, type Cinema, type Genre, type Movie } from './catalogApi'
+import './catalog.css'
 
-type LoadState<T> = { kind: 'loading' } | { kind: 'loaded'; data: T } | { kind: 'error' }
+type Loaded<T> = { kind: 'loaded'; data: T } | { kind: 'error' }
+
+function useCatalogQuery<T>(query: () => Promise<T>) {
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState<{ query: typeof query; attempt: number; state: Loaded<T> }>()
+
+  useEffect(() => {
+    let active = true
+    void query().then(
+      (data) => { if (active) setResult({ query, attempt, state: { kind: 'loaded', data } }) },
+      () => { if (active) setResult({ query, attempt, state: { kind: 'error' } }) },
+    )
+    return () => { active = false }
+  }, [query, attempt])
+
+  const retry = () => setAttempt((value) => value + 1)
+  const state = result?.query === query && result.attempt === attempt ? result.state : { kind: 'loading' as const }
+  return { state, retry }
+}
+
+const loadNowShowing = () => getMovies({ status: 'NOW_SHOWING', size: 4 }).then((page) => page.content)
+const loadComingSoon = () => getMovies({ status: 'COMING_SOON', size: 4 }).then((page) => page.content)
 
 function MoviePoster({ movie, priority = false }: { movie: Movie; priority?: boolean }) {
-  const { t } = useTranslation()
-  if (!movie.posterUrl) {
-    return <div className="grid aspect-[2/3] place-items-center bg-slate-200 p-4 text-center text-sm font-semibold text-text-secondary">{movie.title}</div>
-  }
-  return <img className="aspect-[2/3] w-full object-cover" src={movie.posterUrl} alt={`${t('movies')} ${movie.title}`} loading={priority ? 'eager' : 'lazy'} />
+  return movie.posterUrl
+    ? <img className="catalog-poster" src={movie.posterUrl} alt={priority ? movie.title : ''} width={400} height={600} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined} />
+    : <span className="catalog-poster catalog-poster-empty" aria-hidden="true">{movie.title}</span>
 }
 
 export function FeaturedHero({ movies }: { movies: HomeBanner[] }) {
   const { t } = useTranslation()
   const [activeIndex, setActiveIndex] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const [playing, setPlaying] = useState(false)
+  const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+  const banner = movies[activeIndex] ?? movies[0]
+  const rotating = movies.length > 1 && !paused && !hovered && !focused && !playing && !reduceMotion
+
   useEffect(() => {
-    if (movies.length < 2 || playing || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const timer = window.setInterval(() => setActiveIndex((index) => (index + 1) % movies.length), 7000)
-    return () => window.clearInterval(timer)
-  }, [movies.length, playing])
-  useEffect(() => { setPlaying(false) }, [activeIndex])
+    const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    const update = (event: MediaQueryListEvent) => setReduceMotion(event.matches)
+    preference?.addEventListener?.('change', update)
+    return () => preference?.removeEventListener?.('change', update)
+  }, [])
+
   useEffect(() => {
-    document.querySelectorAll<HTMLVideoElement>('[data-home-banner-video]').forEach((video) => {
-      if (Number(video.dataset.slideIndex) !== activeIndex) video.pause()
-    })
-  }, [activeIndex])
-  return <section className="relative isolate min-h-[420px] overflow-hidden bg-slate-900 sm:min-h-[520px]" aria-label={t('featured')}>
-    <div className="flex min-h-[420px] transition-transform duration-700 ease-out motion-reduce:transition-none sm:min-h-[520px]" style={{ transform: `translateX(-${activeIndex * 100}%)` }} aria-live="polite">
-      {movies.map((movie, index) => <article className="relative min-w-full" key={movie.id} aria-hidden={index !== activeIndex} inert={index !== activeIndex}>
-        {movie.movieId ? <>
-        {movie.mediaType === 'VIDEO' && movie.trailerUrl ? <video data-home-banner-video data-slide-index={index} className="absolute inset-y-0 right-0 h-full w-[62%] object-contain object-right sm:w-[48%] lg:w-[40%]" src={movie.trailerUrl} poster={movie.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')}: ${movie.movieTitle}`} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} /> : <img className="absolute inset-y-0 right-0 h-full w-[62%] object-contain object-right sm:w-[48%] lg:w-[40%]" src={movie.imageUrl} alt="" aria-hidden="true" loading={index === 0 ? 'eager' : 'lazy'} />}
-          <div className="relative z-10 mx-auto flex min-h-[420px] max-w-7xl items-end px-4 pb-16 pt-12 sm:min-h-[520px] sm:items-center sm:px-6 sm:pb-24 lg:px-8">
-          <div className="max-w-[min(90vw,540px)] drop-shadow-md"><p className="text-sm font-semibold uppercase tracking-[0.14em] text-primary">{t('featured')}</p><h1 className="mt-3 max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-3xl font-bold leading-[1.08] text-white sm:text-5xl">{movie.movieTitle}</h1><p className="mt-4 text-sm font-medium text-white/85 sm:text-base">{movie.ageRating} · {t('minutes', { count: movie.durationMinutes })}</p><Link className="mt-7 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 font-semibold text-white shadow-sm hover:bg-primary-hover" to={`/movies/${movie.movieId}`}>{t('bookNow')}</Link></div>
-        </div>
-        </> : <img className="absolute inset-0 h-full w-full object-contain" src={movie.imageUrl} alt={movie.altText ?? t('bannerPromotion')} loading={index === 0 ? 'eager' : 'lazy'} />}
-      </article>)}
-    </div>
-    {movies.length > 1 && <><button type="button" className="absolute left-2 top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center bg-transparent text-white drop-shadow-md transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white sm:left-5" aria-label={t('previousSlide')} onClick={() => setActiveIndex((index) => (index - 1 + movies.length) % movies.length)}><ChevronLeft size={30} strokeWidth={1.75} aria-hidden="true" /></button><button type="button" className="absolute right-2 top-1/2 z-10 grid size-12 -translate-y-1/2 place-items-center bg-transparent text-white drop-shadow-md transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white sm:right-5" aria-label={t('nextSlide')} onClick={() => setActiveIndex((index) => (index + 1) % movies.length)}><ChevronRight size={30} strokeWidth={1.75} aria-hidden="true" /></button><div className="absolute inset-x-0 bottom-4 z-10 flex items-center justify-center gap-2">{movies.map((movie, index) => <button type="button" key={movie.id} className={`size-3 rounded-full border border-white ${index === activeIndex ? 'bg-primary' : 'bg-white/70'}`} aria-label={t('slideOf', { index: index + 1, total: movies.length })} aria-current={index === activeIndex ? 'true' : undefined} onClick={() => setActiveIndex(index)} />)}</div></>}
+    if (!rotating) return
+    const timer = window.setTimeout(() => setActiveIndex((current) => (current + 1) % movies.length), 7000)
+    return () => window.clearTimeout(timer)
+  }, [activeIndex, movies.length, rotating])
+
+  if (!banner) return null
+  const active = movies.indexOf(banner)
+  const selectSlide = (index: number) => { setPlaying(false); setActiveIndex(index) }
+  const changeSlide = (step: number) => selectSlide((active + step + movies.length) % movies.length)
+  const trailer = banner.movieId && banner.mediaType === 'VIDEO' && banner.trailerUrl
+
+  return <section className="catalog-feature" aria-label={t('featured')}
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onFocusCapture={() => setFocused(true)} onBlurCapture={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+    }}>
+    <article className={banner.movieId ? 'catalog-feature-film' : 'catalog-feature-promo'} key={banner.id} aria-live={rotating ? 'off' : 'polite'}>
+      {banner.movieId && <div className="catalog-feature-copy">
+        <h2>{banner.movieTitle}</h2>
+        {(banner.ageRating || banner.durationMinutes) && <p>{[banner.ageRating, banner.durationMinutes ? t('minutes', { count: banner.durationMinutes }) : null].filter(Boolean).join(' · ')}</p>}
+        <Link className="primary-button gap-2" to={`/movies/${banner.movieId}`}>{t('bookNow')} <ArrowRight size={18} aria-hidden="true" /></Link>
+      </div>}
+      {trailer
+        ? <video className="catalog-feature-media" src={trailer} poster={banner.imageUrl} controls playsInline preload="metadata" aria-label={`${t('trailer')} – ${banner.movieTitle}`}
+          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+        : <img className="catalog-feature-media" src={banner.imageUrl} alt={banner.movieId ? '' : banner.altText?.trim() && /[\p{L}\p{N}]/u.test(banner.altText) ? banner.altText : t('bannerPromotion')} fetchPriority={active === 0 ? 'high' : undefined} />}
+    </article>
+    {movies.length > 1 && <div className="catalog-slide-controls">
+      <button type="button" className="catalog-slide-arrow" aria-label={t('previousSlide')} onClick={() => changeSlide(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+      <div className="catalog-slide-dots">
+        {movies.map((movie, index) => <button type="button" key={movie.id} className="catalog-slide-dot" aria-label={t('slideOf', { index: index + 1, total: movies.length })} aria-current={index === active ? 'true' : undefined} onClick={() => selectSlide(index)} />)}
+      </div>
+      {!reduceMotion && <button type="button" className="catalog-slide-toggle" aria-label={t(paused ? 'resumeBanners' : 'pauseBanners')} onClick={() => setPaused(!paused)}>
+        {paused ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+      </button>}
+      <button type="button" className="catalog-slide-arrow" aria-label={t('nextSlide')} onClick={() => changeSlide(1)}><ChevronRight size={20} aria-hidden="true" /></button>
+    </div>}
   </section>
 }
 
-function MovieCard({ movie }: { movie: Movie }) {
+function MovieCard({ movie, heading: Heading = 'h3', catalogSearch }: { movie: Movie; heading?: 'h2' | 'h3'; catalogSearch?: string }) {
   const { t } = useTranslation()
-  return <article className="overflow-hidden rounded-xl border border-border bg-surface transition-shadow hover:shadow-md">
-    <Link to={`/movies/${movie.id}`} className="block focus-visible:outline-none">
-      <MoviePoster movie={movie} />
-      <div className="p-4">
-        <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-primary-soft px-2 py-1 text-xs font-semibold text-primary">{movie.ageRating}</span><span className="text-xs text-text-muted">{t('minutes', { count: movie.durationMinutes })}</span></div>
-        <h3 className="mt-3 line-clamp-2 text-base font-semibold text-text-primary">{movie.title}</h3>
-        <p className="mt-2 line-clamp-1 text-sm text-text-secondary">{movie.genres.join(' · ') || t('genresPending')}</p>
-      </div>
+  return <article className="min-w-0">
+    <Link to={{ pathname: `/movies/${movie.id}`, search: catalogSearch }} className="catalog-film-link">
+      <span className="catalog-film-art">
+        <MoviePoster movie={movie} />
+        {movie.ageRating && <span className="catalog-rating">{movie.ageRating}</span>}
+      </span>
+      <Heading className="catalog-film-title">{movie.title}</Heading>
+      <p className="catalog-film-meta">{[t('minutes', { count: movie.durationMinutes }), ...movie.genres].join(' · ')}</p>
     </Link>
   </article>
 }
 
+function MovieGrid({ movies, heading, catalogSearch }: { movies: Movie[]; heading?: 'h2'; catalogSearch?: string }) {
+  return <div className="catalog-film-grid">
+    {movies.map((movie) => <MovieCard key={movie.id} movie={movie} heading={heading} catalogSearch={catalogSearch} />)}
+  </div>
+}
+
 function MovieSkeletons({ count = 4 }: { count?: number }) {
-  return <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{Array.from({ length: count }, (_, index) => <div key={index} className="animate-pulse overflow-hidden rounded-xl border border-border bg-surface"><div className="aspect-[2/3] bg-slate-200" /><div className="space-y-3 p-4"><div className="h-4 w-2/5 rounded bg-slate-200" /><div className="h-5 rounded bg-slate-200" /><div className="h-4 w-3/4 rounded bg-slate-200" /></div></div>)}</div>
+  return <div className="catalog-film-grid animate-pulse" aria-hidden="true">
+    {Array.from({ length: count }, (_, index) => <div key={index}>
+      <div className="catalog-poster bg-slate-200" />
+      <div className="mt-4 h-4 w-4/5 rounded bg-slate-200" />
+      <div className="mt-3 h-3 w-3/5 rounded bg-slate-200" />
+    </div>)}
+  </div>
 }
 
 function ErrorBlock({ retry }: { retry: () => void }) {
   const { t } = useTranslation()
-  return <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-5 text-center text-sm text-red-700">{t('loadError')} <button className="font-semibold underline" onClick={retry}>{t('retry')}</button></div>
+  return <div role="alert" className="catalog-message">
+    <p className="text-text-secondary">{t('loadError')}</p>
+    <button className="catalog-text-action" onClick={retry}>{t('retry')}</button>
+  </div>
 }
 
-function Section({ title, to, children }: { title: string; to: string; children: ReactNode }) {
+function CatalogSection({ title, to, children }: { title: string; to: string; children: ReactNode }) {
   const { t } = useTranslation()
-  return <section className="mt-12"><div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-2xl font-semibold text-text-primary">{title}</h2><Link className="text-sm font-semibold text-primary hover:underline" to={to}>{t('all')}</Link></div>{children}</section>
+  return <section className="catalog-section">
+    <header className="catalog-section-heading">
+      <h2 className="catalog-section-title">{title}</h2>
+      <Link className="catalog-text-action" to={to}>{t('all')} <ArrowRight size={18} aria-hidden="true" /></Link>
+    </header>
+    {children}
+  </section>
 }
 
 export function HomePage() {
   const { t } = useTranslation()
-  const [banners, setBanners] = useState<LoadState<HomeBanner[]>>({ kind: 'loading' })
-  const [nowShowing, setNowShowing] = useState<LoadState<Movie[]>>({ kind: 'loading' })
-  const [comingSoon, setComingSoon] = useState<LoadState<Movie[]>>({ kind: 'loading' })
-  const [cinemas, setCinemas] = useState<LoadState<Cinema[]>>({ kind: 'loading' })
-  const load = useCallback(() => {
-    setNowShowing({ kind: 'loading' }); setComingSoon({ kind: 'loading' }); setCinemas({ kind: 'loading' }); setBanners({ kind: 'loading' })
-    void getHomeBanners().then((data) => setBanners({ kind: 'loaded', data }), () => setBanners({ kind: 'error' }))
-    void getMovies({ status: 'NOW_SHOWING', size: 4 }).then((page) => setNowShowing({ kind: 'loaded', data: page.content }), () => setNowShowing({ kind: 'error' }))
-    void getMovies({ status: 'COMING_SOON', size: 4 }).then((page) => setComingSoon({ kind: 'loaded', data: page.content }), () => setComingSoon({ kind: 'error' }))
-    void getCinemas().then((value) => setCinemas({ kind: 'loaded', data: value }), () => setCinemas({ kind: 'error' }))
-  }, [])
-  useEffect(load, [load])
-  const featured = banners.kind === 'loaded' && banners.data.length > 0
-  return <main className="bg-background pb-16">
-    {featured && <FeaturedHero movies={banners.data} />}
-    {banners.kind === 'loading' && <div className="h-[420px] animate-pulse bg-slate-200 sm:h-[520px]" />}
-    {banners.kind === 'error' && <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8"><ErrorBlock retry={load} /></div>}
-    <QuickBooking overlapHero={Boolean(featured)} /><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-    <Section title={t('nowShowing')} to="/movies?status=NOW_SHOWING">{nowShowing.kind === 'loading' ? <MovieSkeletons /> : nowShowing.kind === 'error' ? <ErrorBlock retry={load} /> : nowShowing.data.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{nowShowing.data.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div> : <p className="rounded-xl border border-border bg-surface p-5 text-text-secondary">{t('noNowShowing')}</p>}</Section>
-    <Section title={t('comingSoon')} to="/movies?status=COMING_SOON">{comingSoon.kind === 'loading' ? <MovieSkeletons /> : comingSoon.kind === 'error' ? <ErrorBlock retry={load} /> : comingSoon.data.length ? <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{comingSoon.data.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div> : <p className="rounded-xl border border-border bg-surface p-5 text-text-secondary">{t('noComingSoon')}</p>}</Section>
-    <Section title={t('lakCinemas')} to="/cinemas">{cinemas.kind === 'loading' ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((item) => <div className="h-36 animate-pulse rounded-xl bg-slate-200" key={item} />)}</div> : cinemas.kind === 'error' ? <ErrorBlock retry={load} /> : cinemas.data.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{cinemas.data.slice(0, 3).map((cinema) => <CinemaCard key={cinema.id} cinema={cinema} />)}</div> : <p className="rounded-xl border border-border bg-surface p-5 text-text-secondary">{t('noCinemas')}</p>}</Section>
-  </div></main>
+  const banners = useCatalogQuery(getHomeBanners)
+  const nowShowing = useCatalogQuery(loadNowShowing)
+  const comingSoon = useCatalogQuery(loadComingSoon)
+  const cinemas = useCatalogQuery(getCinemas)
+
+  return <main className="catalog-page">
+    <div className="catalog-container">
+      <h1 className="sr-only">LAK Cinema</h1>
+      {banners.state.kind === 'loaded' && banners.state.data.length > 0 && <FeaturedHero movies={banners.state.data} />}
+      {banners.state.kind === 'loading' && <div className="catalog-feature catalog-feature-skeleton animate-pulse" aria-hidden="true" />}
+      {banners.state.kind === 'error' && <ErrorBlock retry={banners.retry} />}
+      <QuickBooking />
+      <CatalogSection title={t('nowShowing')} to="/movies?status=NOW_SHOWING">
+        {nowShowing.state.kind === 'loading' ? <MovieSkeletons /> : nowShowing.state.kind === 'error'
+          ? <ErrorBlock retry={nowShowing.retry} /> : nowShowing.state.data.length
+            ? <MovieGrid movies={nowShowing.state.data} /> : <p className="catalog-message">{t('noNowShowing')}</p>}
+      </CatalogSection>
+      <CatalogSection title={t('comingSoon')} to="/movies?status=COMING_SOON">
+        {comingSoon.state.kind === 'loading' ? <MovieSkeletons /> : comingSoon.state.kind === 'error'
+          ? <ErrorBlock retry={comingSoon.retry} /> : comingSoon.state.data.length
+            ? <MovieGrid movies={comingSoon.state.data} /> : <p className="catalog-message">{t('noComingSoon')}</p>}
+      </CatalogSection>
+      <CatalogSection title={t('lakCinemas')} to="/cinemas">
+        <CinemaList state={cinemas.state} retry={cinemas.retry} limit={3} heading="h3" />
+      </CatalogSection>
+    </div>
+  </main>
+}
+
+function MovieFilters({ query, genre, genres, onFilter }: {
+  query: string
+  genre: string
+  genres: Genre[]
+  onFilter: (query: string, genre: string) => void
+}) {
+  const { t } = useTranslation()
+  const drawer = useRef<HTMLDialogElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const activeGenre = genres.find((item) => item.slug === genre)?.name ?? genre
+  const genreOptions = () => <><option value="">{t('allGenres')}</option>{genres.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</>
+
+  function submit(event: FormEvent<HTMLFormElement>, inDrawer: boolean) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const isDesktop = window.matchMedia?.('(min-width: 48rem)').matches ?? true
+    const selectedGenre = inDrawer || isDesktop ? String(data.get('genre') ?? '') : genre
+    onFilter(search.current?.value.trim() ?? '', selectedGenre)
+    if (inDrawer) drawer.current?.close()
+  }
+
+  return <>
+    <form className="catalog-filter" role="search" onSubmit={(event) => submit(event, false)}>
+      <label className="catalog-search">
+        <span className="sr-only">{t('searchMovie')}</span>
+        <Search size={19} aria-hidden="true" />
+        <input className="control" name="q" key={query} ref={search} type="search" defaultValue={query} placeholder={t('searchMovie')} />
+      </label>
+      <select key={genre} name="genre" defaultValue={genre} className="control hidden md:block" aria-label={t('genre')}>{genreOptions()}</select>
+      <button type="submit" className="primary-button">
+        <Search className="md:hidden" size={19} aria-hidden="true" />
+        <span className="sr-only md:not-sr-only">{t('apply')}</span>
+      </button>
+      <button type="button" className={`secondary-button catalog-filter-toggle ${genre ? 'catalog-filter-active' : ''}`}
+        aria-label={genre ? `${t('catalogFilters')} – ${activeGenre}` : t('catalogFilters')} onClick={() => drawer.current?.showModal()}>
+        <SlidersHorizontal size={19} aria-hidden="true" />
+        {genre && <span className="ml-1 text-xs" aria-hidden="true">1</span>}
+      </button>
+    </form>
+    <dialog ref={drawer} className="catalog-filter-drawer" aria-labelledby="catalog-filter-title">
+      <form onSubmit={(event) => submit(event, true)}>
+        <header className="catalog-section-heading">
+          <h2 id="catalog-filter-title" className="catalog-section-title">{t('catalogFilters')}</h2>
+          <button type="button" className="grid size-11 place-items-center rounded-lg" onClick={() => drawer.current?.close()} aria-label={t('closeCatalogFilters')}><X size={22} aria-hidden="true" /></button>
+        </header>
+        <label className="mt-5 block text-sm font-semibold">
+          {t('genre')}
+          <select key={genre} name="genre" defaultValue={genre} className="control mt-2">{genreOptions()}</select>
+        </label>
+        <button type="submit" className="primary-button mt-6 w-full">{t('apply')}</button>
+      </form>
+    </dialog>
+  </>
 }
 
 export function MoviesPage() {
   const { t } = useTranslation()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [movies, setMovies] = useState<LoadState<MoviePage>>({ kind: 'loading' })
-  const [genres, setGenres] = useState<Genre[]>([])
   const status = searchParams.get('status') === 'COMING_SOON' ? 'COMING_SOON' : 'NOW_SHOWING'
   const query = searchParams.get('q') ?? ''
   const genre = searchParams.get('genre') ?? ''
   const page = Math.max(0, Number.parseInt(searchParams.get('page') ?? '0', 10) || 0)
-  const load = useCallback(() => { let active = true; setMovies({ kind: 'loading' }); void getMovies({ status, q: query || undefined, genre: genre || undefined, page }).then((data) => { if (active) setMovies({ kind: 'loaded', data }) }, () => { if (active) setMovies({ kind: 'error' }) }); return () => { active = false } }, [status, query, genre, page])
-  useEffect(load, [load]); useEffect(() => { void getGenres().then(setGenres, () => setGenres([])) }, [])
-  const update = (values: Record<string, string>) => { const next = new URLSearchParams(searchParams); Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key)); setSearchParams(next) }
-  return <main className="min-h-screen bg-background py-8 sm:py-12"><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><h1 className="text-3xl font-bold text-text-primary">{t('movies')}</h1><div className="mt-6 flex gap-2 border-b border-border"><button onClick={() => update({ status: 'NOW_SHOWING', page: '' })} className={`min-h-11 border-b-2 px-4 text-sm font-semibold ${status === 'NOW_SHOWING' ? 'border-primary text-primary' : 'border-transparent text-text-secondary'}`}>{t('nowShowing')}</button><button onClick={() => update({ status: 'COMING_SOON', page: '' })} className={`min-h-11 border-b-2 px-4 text-sm font-semibold ${status === 'COMING_SOON' ? 'border-primary text-primary' : 'border-transparent text-text-secondary'}`}>{t('comingSoon')}</button></div><form key={`${query}-${genre}`} className="mt-6 grid gap-3 sm:grid-cols-[1fr_220px_auto]" onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); update({ q: String(data.get('q') ?? '').trim(), genre: String(data.get('genre') ?? ''), page: '' }) }}><input name="q" defaultValue={query} className="min-h-11 rounded-lg border border-border bg-surface px-3" placeholder={t('searchMovie')} aria-label={t('searchMovie')} /><select name="genre" defaultValue={genre} className="min-h-11 rounded-lg border border-border bg-surface px-3" aria-label={t('genre')}><option value="">{t('allGenres')}</option>{genres.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</select><button className="min-h-11 rounded-lg bg-primary px-5 font-semibold text-white hover:bg-primary-hover">{t('apply')}</button></form><section className="mt-8" aria-live="polite" aria-busy={movies.kind === 'loading'}>{movies.kind === 'loading' ? <MovieSkeletons count={8} /> : movies.kind === 'error' ? <ErrorBlock retry={() => { load() }} /> : movies.data.content.length ? <><div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">{movies.data.content.map((movie) => <MovieCard key={movie.id} movie={movie} />)}</div>{movies.data.totalPages > 1 && <nav aria-label={t('pages')} className="mt-8 flex items-center justify-center gap-3"><button type="button" disabled={page === 0} onClick={() => update({ page: String(page - 1) })} className="min-h-11 rounded-lg border border-border px-4 disabled:opacity-50">{t('previous')}</button><span className="text-sm" aria-live="polite">{t('pageOf', { page: page + 1, total: movies.data.totalPages })}</span><button type="button" disabled={page + 1 >= movies.data.totalPages} onClick={() => update({ page: String(page + 1) })} className="min-h-11 rounded-lg border border-border px-4 disabled:opacity-50">{t('next')}</button></nav>}</> : <div className="rounded-xl border border-border bg-surface p-8 text-center"><h2 className="font-semibold">{t('noMovies')}</h2><button className="mt-3 text-sm font-semibold text-primary underline" onClick={() => setSearchParams({ status })}>{t('clearFilters')}</button></div>}</section></div></main>
+  const loadMovies = useCallback(() => getMovies({ status, q: query || undefined, genre: genre || undefined, page }), [status, query, genre, page])
+  const movies = useCatalogQuery(loadMovies)
+  const genres = useCatalogQuery(getGenres)
+  const options = genres.state.kind === 'loaded' ? genres.state.data : []
+
+  const update = (values: Record<string, string>) => {
+    const next = new URLSearchParams(searchParams)
+    Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key))
+    setSearchParams(next)
+  }
+
+  return <main className="catalog-page catalog-container catalog-index">
+    <h1 className="catalog-title">{t('movies')}</h1>
+    <div className="catalog-index-toolbar">
+      <div className="catalog-status" aria-label={t('movies')}>
+        <button type="button" aria-pressed={status === 'NOW_SHOWING'} onClick={() => update({ status: 'NOW_SHOWING', page: '' })}>
+          {t('nowShowing')}
+        </button>
+        <button type="button" aria-pressed={status === 'COMING_SOON'} onClick={() => update({ status: 'COMING_SOON', page: '' })}>
+          {t('comingSoon')}
+        </button>
+      </div>
+      <MovieFilters query={query} genre={genre} genres={options} onFilter={(q, nextGenre) => update({ q, genre: nextGenre, page: '' })} />
+    </div>
+    <section className="catalog-results" aria-busy={movies.state.kind === 'loading'}>
+      {movies.state.kind === 'loading' ? <MovieSkeletons count={8} /> : movies.state.kind === 'error'
+        ? <ErrorBlock retry={movies.retry} /> : movies.state.data.content.length ? <>
+          <p className="catalog-result-count" role="status">{t('filmCount', { count: movies.state.data.totalElements })}</p>
+          <MovieGrid movies={movies.state.data.content} heading="h2" catalogSearch={searchParams.toString()} />
+          {movies.state.data.totalPages > 1 && <nav aria-label={t('pages')} className="catalog-pagination">
+            <button type="button" disabled={page === 0} onClick={() => update({ page: String(page - 1) })} className="secondary-button">{t('previous')}</button>
+            <span className="text-sm text-text-secondary" aria-live="polite">{t('pageOf', { page: page + 1, total: movies.state.data.totalPages })}</span>
+            <button type="button" disabled={page + 1 >= movies.state.data.totalPages} onClick={() => update({ page: String(page + 1) })} className="secondary-button">{t('next')}</button>
+          </nav>}
+        </> : <div className="catalog-message">
+          <h2 className="font-semibold">{t('noMovies')}</h2>
+          {(query || genre) && <button className="catalog-text-action" onClick={() => setSearchParams({ status })}>{t('clearFilters')}</button>}
+        </div>}
+    </section>
+  </main>
 }
 
 export function MovieDetailPage() {
   const { t, i18n } = useTranslation()
-  const { movieId = '' } = useParams(); const [state, setState] = useState<LoadState<MovieDetail>>({ kind: 'loading' })
-  const load = useCallback(() => { setState({ kind: 'loading' }); void getMovie(movieId).then((data) => setState({ kind: 'loaded', data }), () => setState({ kind: 'error' })) }, [movieId]); useEffect(load, [load])
-  if (state.kind === 'loading') return <main className="min-h-screen bg-background py-8 sm:py-12"><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><div className="h-96 animate-pulse rounded-2xl bg-slate-200" /></div></main>
-  if (state.kind === 'error') return <main className="min-h-screen bg-background p-6"><div className="mx-auto max-w-md"><ErrorBlock retry={load} /></div></main>
+  const { movieId = '' } = useParams()
+  const [params] = useSearchParams()
+  const catalogSearch = new URLSearchParams()
+  for (const key of ['status', 'q', 'genre', 'page']) {
+    const value = params.get(key)
+    if (value) catalogSearch.set(key, value)
+  }
+  const query = useCallback(() => getMovie(movieId), [movieId])
+  const { state, retry } = useCatalogQuery(query)
+
+  if (state.kind === 'loading') return <main className="catalog-page catalog-container catalog-index" aria-busy="true"><div className="h-96 animate-pulse rounded-xl bg-slate-200" /></main>
+  if (state.kind === 'error') return <main className="catalog-page catalog-container catalog-index"><ErrorBlock retry={retry} /></main>
   const movie = state.data
-  return <main className="min-h-screen bg-background py-8 sm:py-12">
-    <article className="mx-auto grid max-w-7xl gap-8 px-4 sm:grid-cols-[280px_1fr] sm:px-6 lg:px-8">
-      <div className="overflow-hidden rounded-xl border border-border bg-surface"><MoviePoster movie={movie} priority /></div>
-      <div>
-        <Link to="/movies" className="text-sm font-semibold text-primary hover:underline">← {t('allMovies')}</Link>
-        <div className="mt-4 flex flex-wrap gap-2"><span className="rounded-full bg-primary-soft px-3 py-1 text-sm font-semibold text-primary">{movie.ageRating}</span><span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-text-secondary">{t(movie.status === 'NOW_SHOWING' ? 'nowShowing' : 'comingSoon')}</span></div>
-        <h1 className="mt-4 text-3xl font-bold text-text-primary sm:text-4xl">{movie.title}</h1>
-        <p className="mt-3 text-text-secondary">{movie.genres.join(' · ') || t('genresPending')} · {t('minutes', { count: movie.durationMinutes })} · {t('releaseDate', { date: new Intl.DateTimeFormat(displayLocale(i18n.language), { dateStyle: 'medium' }).format(new Date(`${movie.releaseDate}T00:00:00`)) })}</p>
-        <div className="mt-5"><ProfileAgeAdvisory rating={movie.ageRating} /></div>
-        {(movie.country || movie.director || movie.castMembers.length > 0) && <dl className="mt-6 grid gap-2 text-sm sm:grid-cols-[110px_1fr]">
-          {movie.country && <><dt className="font-semibold">{t('country')}</dt><dd>{movie.country}</dd></>}
-          {movie.director && <><dt className="font-semibold">{t('director')}</dt><dd>{movie.director}</dd></>}
-          {movie.castMembers.length > 0 && <><dt className="font-semibold">{t('cast')}</dt><dd>{movie.castMembers.join(', ')}</dd></>}
+  const release = new Intl.DateTimeFormat(displayLocale(i18n.language), { dateStyle: 'medium' }).format(new Date(`${movie.releaseDate}T00:00:00`))
+
+  return <main className="catalog-page">
+    <div className="catalog-container">
+      <nav aria-label={t('allMovies')} className="catalog-back">
+        <Link className="catalog-text-action" to={{ pathname: '/movies', search: catalogSearch.toString() }}><ArrowLeft size={17} aria-hidden="true" />{t('allMovies')}</Link>
+      </nav>
+      <article className="catalog-movie-hero">
+        <MoviePoster movie={movie} priority />
+        <div className="catalog-movie-heading">
+          <div className="catalog-movie-status">
+            <span className="catalog-rating">{movie.ageRating}</span>
+            <span>{t(movie.status === 'NOW_SHOWING' ? 'nowShowing' : 'comingSoon')}</span>
+          </div>
+          <h1 className="catalog-title">{movie.title}</h1>
+          <p className="catalog-movie-meta">
+            <span><Clock3 size={17} aria-hidden="true" />{t('minutes', { count: movie.durationMinutes })}</span>
+            <span>{t('releaseDate', { date: release })}</span>
+          </p>
+          {movie.genres.length > 0 && <p className="catalog-movie-genres">{movie.genres.join(' · ')}</p>}
+        </div>
+        <div className="catalog-movie-actions">
+          {movie.status === 'NOW_SHOWING' && <a href="#lich-chieu" className="primary-button gap-2">
+            {t('chooseMovieShowtime')} <ArrowRight size={18} aria-hidden="true" />
+          </a>}
+          {movie.trailerUrl && <a className="catalog-trailer" href={movie.trailerUrl} target="_blank" rel="noreferrer"><Play size={17} aria-hidden="true" />{t('trailer')}</a>}
+        </div>
+      </article>
+      <ProfileAgeAdvisory rating={movie.ageRating} />
+      <section className="catalog-movie-story">
+        <div>
+          <h2 className="catalog-section-title">{t('synopsis')}</h2>
+          <p>{movie.description || t('synopsisPending')}</p>
+        </div>
+        {(movie.country || movie.director || movie.castMembers.length > 0) && <dl className="catalog-credits">
+          {movie.country && <div><dt>{t('country')}</dt><dd>{movie.country}</dd></div>}
+          {movie.director && <div><dt>{t('director')}</dt><dd>{movie.director}</dd></div>}
+          {movie.castMembers.length > 0 && <div><dt>{t('cast')}</dt><dd>{movie.castMembers.join(', ')}</dd></div>}
         </dl>}
-        <h2 className="mt-7 text-xl font-semibold">{t('synopsis')}</h2>
-        <p className="mt-2 whitespace-pre-line leading-7 text-text-secondary">{movie.description || t('synopsisPending')}</p>
-        {movie.trailerUrl && <div className="mt-8 flex flex-wrap gap-3"><a className="inline-flex min-h-11 items-center rounded-lg border border-primary px-5 font-semibold text-primary hover:bg-primary-soft" href={movie.trailerUrl} target="_blank" rel="noreferrer">{t('trailer')}</a></div>}
-      </div>
-    </article>
+      </section>
+    </div>
     <MovieShowtimes movieId={movie.id} />
   </main>
 }
 
-function CinemaCard({ cinema }: { cinema: Cinema }) { return <article className="rounded-xl border border-border bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wide text-primary">{cinema.city}</p><h3 className="mt-2 text-lg font-semibold text-text-primary">{cinema.name}</h3><p className="mt-2 text-sm leading-6 text-text-secondary">{cinema.address}</p><p className="mt-3 text-xs text-text-muted">{cinema.timezone}</p></article> }
+function CinemaList({ state, retry, limit, heading: Heading }: {
+  state: Loaded<Cinema[]> | { kind: 'loading' }
+  retry: () => void
+  limit?: number
+  heading: 'h2' | 'h3'
+}) {
+  const { t } = useTranslation()
+  if (state.kind === 'loading') return <div className="catalog-cinema-grid" aria-hidden="true">
+    {[1, 2, 3].map((item) => <div className="h-24 animate-pulse rounded-lg bg-slate-200" key={item} />)}
+  </div>
+  if (state.kind === 'error') return <ErrorBlock retry={retry} />
+  if (!state.data.length) return <p className="catalog-message">{t('noCinemas')}</p>
 
-export function CinemasPage() { const { t } = useTranslation(); const [state, setState] = useState<LoadState<Cinema[]>>({ kind: 'loading' }); const load = useCallback(() => { setState({ kind: 'loading' }); void getCinemas().then((data) => setState({ kind: 'loaded', data }), () => setState({ kind: 'error' })) }, []); useEffect(load, [load]); return <main className="min-h-screen bg-background py-8 sm:py-12"><div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8"><h1 className="text-3xl font-bold text-text-primary">{t('lakCinemas')}</h1><p className="mt-2 text-text-secondary">{t('chooseCinemaHint')}</p><section className="mt-8">{state.kind === 'loading' ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{[1, 2, 3].map((item) => <div className="h-36 animate-pulse rounded-xl bg-slate-200" key={item} />)}</div> : state.kind === 'error' ? <ErrorBlock retry={load} /> : state.data.length ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{state.data.map((cinema) => <CinemaCard cinema={cinema} key={cinema.id} />)}</div> : <p className="rounded-xl border border-border bg-surface p-6 text-text-secondary">{t('noCinemas')}</p>}</section></div></main> }
+  return <ul className="catalog-cinema-grid">
+    {state.data.slice(0, limit ?? state.data.length).map((cinema) => <li key={cinema.id}>
+      <MapPin size={21} aria-hidden="true" />
+      <Heading>{cinema.name}</Heading>
+      <p>{cinema.address}</p>
+    </li>)}
+  </ul>
+}
+
+export function CinemasPage() {
+  const { t } = useTranslation()
+  const { state, retry } = useCatalogQuery(getCinemas)
+
+  return <main className="catalog-page catalog-container catalog-index">
+    <header className="catalog-directory-heading">
+      <h1 className="catalog-title">{t('lakCinemas')}</h1>
+      {state.kind === 'loaded' && state.data.length > 0 && <p className="catalog-result-count">
+        {t('cinemaCount', { count: state.data.length })}
+      </p>}
+    </header>
+    <CinemaList state={state} retry={retry} heading="h2" />
+  </main>
+}

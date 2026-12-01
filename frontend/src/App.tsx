@@ -9,11 +9,13 @@ import { AdminAuditoriumsPage, AdminCinemasPage, AdminMoviesPage } from './featu
 import { AdminPricingPage, AdminShowtimesPage } from './features/admin/AdminShowtimePages'
 import { AdminShell } from './features/admin/AdminShell'
 import { AdminBannersPage } from './features/admin/AdminBannersPage'
+import { AdminArticlesPage } from './features/admin/AdminArticlesPage'
 import { AdminBookingsPage, AdminPaymentsPage, AdminRefundsPage, AdminUsersPage } from './features/admin/AdminOperationsPages'
 import { AdminDashboardPage } from './features/admin/AdminDashboardPage'
 import { CinemasPage, HomePage, MovieDetailPage, MoviesPage } from './features/catalog/CatalogPages'
 import { BookingHistoryPage } from './features/account/BookingHistoryPage'
 import { CustomerShell } from './features/catalog/CustomerShell'
+import { EditorialArticlePage, EditorialIndexPage } from './features/editorial/EditorialPages'
 import { ShowtimeSelectionPage } from './features/showtime/ShowtimeSelectionPage'
 import { SeatSelectionPage } from './features/reservation/SeatSelectionPage'
 import { CheckoutPage } from './features/booking/CheckoutPage'
@@ -48,6 +50,9 @@ function App() {
       <Route path="/movies/:movieId" element={<MovieDetailPage />} />
       <Route path="/movies/:movieId/showtimes" element={<ShowtimeSelectionPage />} />
       <Route path="/cinemas" element={<CinemasPage />} />
+      <Route path="/goc-dien-anh" element={<EditorialIndexPage />} />
+      <Route path="/goc-dien-anh/chuyen-muc/:category" element={<EditorialIndexPage />} />
+      <Route path="/goc-dien-anh/:articleId" element={<EditorialArticlePage />} />
       <Route element={<ProtectedRoute roles={['CUSTOMER']} />}><Route path="/me" element={<UserDashboardPage />} /></Route>
       <Route element={<ProtectedRoute roles={['CUSTOMER']} />}><Route path="/me/bookings" element={<BookingHistoryPage />} /></Route>
       <Route element={<ProtectedRoute roles={['CUSTOMER']} />}><Route path="/me/profile" element={<CustomerProfilePage />} /></Route>
@@ -70,6 +75,7 @@ function App() {
         <Route path="/admin" element={<AdminDashboardPage />} />
         <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/movies" element={<AdminMoviesPage />} /></Route>
         <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/banners" element={<AdminBannersPage />} /></Route>
+        <Route element={<ProtectedRoute roles={['SUPER_ADMIN']} />}><Route path="/admin/articles" element={<AdminArticlesPage />} /></Route>
         <Route path="/admin/cinemas" element={<AdminCinemasPage />} />
         <Route path="/admin/cinemas/:cinemaId" element={<AdminCinemaDetailPage />} />
         <Route path="/admin/cinemas/:cinemaId/auditoriums" element={<AdminAuditoriumsPage />} />

@@ -91,7 +91,7 @@ export function QuickBooking() {
     setShowtimes(value ? { kind: 'loading' } : { kind: 'idle' })
   }
 
-  return <section className="catalog-quick" aria-labelledby="quick-booking-title">
+  return <section id="dat-ve-nhanh" className="catalog-quick scroll-mt-28" aria-labelledby="quick-booking-title">
     <h2 id="quick-booking-title" className="catalog-section-title">{t('quickBooking')}</h2>
     <form className="catalog-quick-form" onSubmit={(event) => { event.preventDefault(); if (showtimeId) navigate(`/showtimes/${showtimeId}/seats`) }}>
       <label>

@@ -287,14 +287,14 @@ C14 Reset Password
 │                                                                            │
 │  [Chọn phim ▼] [Chọn rạp ▼] [Chọn ngày ▼]                 [Tìm suất chiếu]│
 ├────────────────────────────────────────────────────────────────────────────┤
-│  PHIM ĐANG CHIẾU                                             Xem tất cả → │
+│  PHIM   Đang chiếu / Sắp chiếu                                Xem tất cả → │
 │                                                                            │
 │  [ Movie ]   [ Movie ]   [ Movie ]   [ Movie ]   [ Movie ]                │
 │                                                                            │
 ├────────────────────────────────────────────────────────────────────────────┤
-│  PHIM SẮP CHIẾU                                              Xem tất cả → │
+│  GÓC ĐIỆN ẢNH   Tất cả / Blog / Bình luận / Tin              Xem tất cả → │
 │                                                                            │
-│  [ Movie ]   [ Movie ]   [ Movie ]   [ Movie ]   [ Movie ]                │
+│  [ Bài viết ]      [ Bài viết ]      [ Bài viết ]                         │
 │                                                                            │
 ├────────────────────────────────────────────────────────────────────────────┤
 │  RẠP LAK                                                                   │
@@ -327,14 +327,15 @@ C14 Reset Password
 │ [Chọn ngày ▼]                │
 │ [Tìm suất chiếu]             │
 ├──────────────────────────────┤
-│ Phim đang chiếu    Xem tất cả│
+│ Phim               Xem tất cả│
+│ Đang chiếu / Sắp chiếu       │
 │                              │
 │ [Movie] [Movie]              │
 │ [Movie] [Movie]              │
 ├──────────────────────────────┤
-│ Phim sắp chiếu     Xem tất cả│
-│                              │
-│ [Movie] [Movie]              │
+│ Góc điện ảnh       Xem tất cả│
+│ Tất cả / Blog / Bình luận…   │
+│ [Bài viết]                   │
 ├──────────────────────────────┤
 │ Rạp LAK                      │
 │ [Cinema Card]                │
@@ -360,6 +361,12 @@ Bỏ hero, không render block rỗng.
 Không thể tải danh sách phim.
 [Thử lại]
 ```
+
+---
+
+# C18 — Góc điện ảnh
+
+Header dùng chung → tiêu đề Góc điện ảnh → bộ lọc chuyên mục → lưới bài viết → phân trang → footer. Lưới thu về một cột trên mobile. Thẻ bài viết gồm ảnh bìa tùy chọn, chuyên mục, ngày, tiêu đề và tóm tắt. Chi tiết hiển thị liên kết về chuyên mục, tiêu đề, tóm tắt, ảnh bìa nếu có và nội dung một cột.
 
 ---
 
@@ -1533,6 +1540,12 @@ Create/edit dùng page hoặc large modal/drawer tùy complexity; không dùng m
 # A02b — Banner Management
 
 `/admin/banners` (Super Admin). Header + nút thêm; danh sách hàng gồm thumbnail, phim hoặc mô tả quảng cáo, loại, trạng thái, lịch, lên/xuống, sửa, lưu trữ. Dialog thêm/sửa cho phép chọn “Không gắn phim” với banner ảnh; khi đó cần mô tả ảnh và hero chỉ hiện ảnh, không có link. Video vẫn bắt buộc chọn phim. Form còn có tải ảnh, preview, loại, trạng thái, thứ tự, bắt đầu/kết thúc và nút lưu. Có trạng thái loading, empty và lỗi.
+
+---
+
+# A02c — Quản lý Góc điện ảnh
+
+`/admin/articles` (Super Admin). Header với nút Viết bài → danh sách gồm tiêu đề, chuyên mục, trạng thái và thao tác → phân trang. Dialog tạo hoặc sửa gồm tiêu đề, chuyên mục, tóm tắt, nội dung, ảnh bìa tùy chọn và thao tác lưu hoặc xuất bản theo trạng thái.
 
 ---
 

@@ -3,32 +3,14 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock3, MapPin, Pause, Play, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { displayLocale } from '../../i18n'
+import { useApiQuery as useCatalogQuery, type ApiQueryState } from '../../shared/api/useApiQuery'
 import { ProfileAgeAdvisory } from '../account/ageAdvisory'
+import { EditorialPreview } from '../editorial/EditorialPages'
 import { MovieShowtimes } from '../showtime/MovieShowtimes'
 import { QuickBooking } from '../showtime/QuickBooking'
 import { getHomeBanners, type HomeBanner } from './bannerApi'
 import { getCinemas, getGenres, getMovie, getMovies, type Cinema, type Genre, type Movie } from './catalogApi'
 import './catalog.css'
-
-type Loaded<T> = { kind: 'loaded'; data: T } | { kind: 'error' }
-
-function useCatalogQuery<T>(query: () => Promise<T>) {
-  const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<{ query: typeof query; attempt: number; state: Loaded<T> }>()
-
-  useEffect(() => {
-    let active = true
-    void query().then(
-      (data) => { if (active) setResult({ query, attempt, state: { kind: 'loaded', data } }) },
-      () => { if (active) setResult({ query, attempt, state: { kind: 'error' } }) },
-    )
-    return () => { active = false }
-  }, [query, attempt])
-
-  const retry = () => setAttempt((value) => value + 1)
-  const state = result?.query === query && result.attempt === attempt ? result.state : { kind: 'loading' as const }
-  return { state, retry }
-}
 
 const loadNowShowing = () => getMovies({ status: 'NOW_SHOWING', size: 4 }).then((page) => page.content)
 const loadComingSoon = () => getMovies({ status: 'COMING_SOON', size: 4 }).then((page) => page.content)
@@ -149,10 +131,12 @@ function CatalogSection({ title, to, children }: { title: string; to: string; ch
 
 export function HomePage() {
   const { t } = useTranslation()
+  const [season, setSeason] = useState<'NOW_SHOWING' | 'COMING_SOON'>('NOW_SHOWING')
   const banners = useCatalogQuery(getHomeBanners)
   const nowShowing = useCatalogQuery(loadNowShowing)
   const comingSoon = useCatalogQuery(loadComingSoon)
   const cinemas = useCatalogQuery(getCinemas)
+  const selected = season === 'NOW_SHOWING' ? nowShowing : comingSoon
 
   return <main className="catalog-page">
     <div className="catalog-container">
@@ -161,16 +145,20 @@ export function HomePage() {
       {banners.state.kind === 'loading' && <div className="catalog-feature catalog-feature-skeleton animate-pulse" aria-hidden="true" />}
       {banners.state.kind === 'error' && <ErrorBlock retry={banners.retry} />}
       <QuickBooking />
-      <CatalogSection title={t('nowShowing')} to="/movies?status=NOW_SHOWING">
-        {nowShowing.state.kind === 'loading' ? <MovieSkeletons /> : nowShowing.state.kind === 'error'
-          ? <ErrorBlock retry={nowShowing.retry} /> : nowShowing.state.data.length
-            ? <MovieGrid movies={nowShowing.state.data} /> : <p className="catalog-message">{t('noNowShowing')}</p>}
-      </CatalogSection>
-      <CatalogSection title={t('comingSoon')} to="/movies?status=COMING_SOON">
-        {comingSoon.state.kind === 'loading' ? <MovieSkeletons /> : comingSoon.state.kind === 'error'
-          ? <ErrorBlock retry={comingSoon.retry} /> : comingSoon.state.data.length
-            ? <MovieGrid movies={comingSoon.state.data} /> : <p className="catalog-message">{t('noComingSoon')}</p>}
-      </CatalogSection>
+      <section className="catalog-section" aria-labelledby="home-films-heading">
+        <header className="catalog-section-heading home-films-header">
+          <h2 id="home-films-heading" className="catalog-section-title">{t('movies')}</h2>
+          <div className="catalog-status" role="group" aria-label={t('movies')}>
+            <button type="button" aria-pressed={season === 'NOW_SHOWING'} onClick={() => setSeason('NOW_SHOWING')}>{t('nowShowing')}</button>
+            <button type="button" aria-pressed={season === 'COMING_SOON'} onClick={() => setSeason('COMING_SOON')}>{t('comingSoon')}</button>
+          </div>
+          <Link className="catalog-text-action" to={`/movies?status=${season}`}>{t('all')} <ArrowRight size={18} aria-hidden="true" /></Link>
+        </header>
+        {selected.state.kind === 'loading' ? <MovieSkeletons /> : selected.state.kind === 'error'
+          ? <ErrorBlock retry={selected.retry} /> : selected.state.data.length
+            ? <MovieGrid movies={selected.state.data} /> : <p className="catalog-message">{t(season === 'NOW_SHOWING' ? 'noNowShowing' : 'noComingSoon')}</p>}
+      </section>
+      <EditorialPreview />
       <CatalogSection title={t('lakCinemas')} to="/cinemas">
         <CinemaList state={cinemas.state} retry={cinemas.retry} limit={3} heading="h3" />
       </CatalogSection>
@@ -253,7 +241,7 @@ export function MoviesPage() {
 
   return <main className="catalog-page catalog-container catalog-index">
     <h1 className="catalog-title">{t('movies')}</h1>
-    <div className="catalog-index-toolbar">
+    <div id="bo-loc-phim" className="catalog-index-toolbar scroll-mt-28">
       <div className="catalog-status" aria-label={t('movies')}>
         <button type="button" aria-pressed={status === 'NOW_SHOWING'} onClick={() => update({ status: 'NOW_SHOWING', page: '' })}>
           {t('nowShowing')}
@@ -343,7 +331,7 @@ export function MovieDetailPage() {
 }
 
 function CinemaList({ state, retry, limit, heading: Heading }: {
-  state: Loaded<Cinema[]> | { kind: 'loading' }
+  state: ApiQueryState<Cinema[]>
   retry: () => void
   limit?: number
   heading: 'h2' | 'h3'

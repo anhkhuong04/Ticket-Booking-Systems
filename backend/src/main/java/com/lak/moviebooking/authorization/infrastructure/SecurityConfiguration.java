@@ -71,7 +71,7 @@ class SecurityConfiguration {
                         .requestMatchers("/api/auth/refresh", "/api/auth/logout").permitAll()
                         .requestMatchers("/api/payments/*/webhook").permitAll()
                         .requestMatchers("/api/movies/**", "/api/cinemas/**", "/api/genres").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/home/banners").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/home/banners", "/api/editorial/articles", "/api/editorial/articles/*").permitAll()
                         .requestMatchers("/api/showtimes/**").permitAll()
                         .requestMatchers("/api/admin/**").hasAnyRole("SUPER_ADMIN", "CINEMA_MANAGER")
                         .requestMatchers("/api/staff/**").hasAnyRole("SUPER_ADMIN", "TICKET_STAFF")

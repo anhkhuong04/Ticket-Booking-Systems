@@ -532,6 +532,20 @@ Route mô phỏng được bật mặc định trong profile local và bị vô 
 - Issuing a ticket appends a `notification.email.requested` event in the same transaction. The ticket email contains ticket and showtime details but never the raw QR payload. `POST /api/tickets/{id}/resend-email` is owner-only and rate-limited per owner and ticket.
 - `POST /api/tickets/validate` accepts a QR payload or ticket code for `TICKET_STAFF` (or `SUPER_ADMIN`). The backend locks the ticket, enforces cinema scope and the active showtime window, and writes one successful `ticket_scan_logs` row. A replay returns `USED` with the first scan timestamp without changing the ticket or log.
 
+### Góc điện ảnh
+
+| Method | Endpoint | Quyền |
+|---|---|---|
+| `GET` | `/api/editorial/articles` | Công khai |
+| `GET` | `/api/editorial/articles/{id}` | Công khai |
+| `GET`, `POST` | `/api/admin/editorial/articles` | `SUPER_ADMIN` |
+| `GET`, `PUT` | `/api/admin/editorial/articles/{id}` | `SUPER_ADMIN` |
+
+- Module catalog lưu bài viết trong PostgreSQL (`cinema_articles`, migration `V30`). Chuyên mục gồm `BLOG`, `REVIEW`, `NEWS`.
+- Danh sách trả `PageResponse`, nhận `page` từ 0 và `size` từ 1 đến 100. Danh sách công khai hỗ trợ `category`, sắp theo ngày xuất bản mới nhất và chỉ trả tóm tắt. Chi tiết công khai trả `404` nếu bài chưa xuất bản, đã gỡ hoặc không tồn tại.
+- Dữ liệu ghi gồm `category`, `title` (180 ký tự), `summary` (320), `body` (20.000, văn bản thuần), `coverUrl` (HTTPS, tùy chọn), `published` và `version`. Tạo bài trả `201`. Khi cập nhật, phiên bản cũ trả `409 ARTICLE_VERSION_CONFLICT`. Ảnh bìa có URL không hợp lệ trả `422`.
+- Xuất bản đặt `published_at` theo đồng hồ máy chủ. Gỡ xuất bản xóa mốc này nhưng giữ nội dung dưới dạng bản nháp. Tạo hoặc cập nhật bài ghi audit cùng giao dịch.
+
 ### Admin
 
 #### Banner trang chủ

@@ -163,6 +163,10 @@ Home
 │                   └── Payment Result
 │
 ├── Cinemas
+├── Góc điện ảnh
+│   ├── Blog điện ảnh
+│   ├── Bình luận phim
+│   └── Tin điện ảnh
 │
 └── Account
     ├── Dashboard
@@ -193,7 +197,8 @@ Dashboard
 ├── Catalog
 │   ├── Movies
 │   ├── Genres
-│   └── Home Banners (Super Admin)
+│   ├── Home Banners (Super Admin)
+│   └── Góc điện ảnh (Super Admin)
 ├── Cinema Operations
 │   ├── Cinemas
 │   ├── Auditoriums
@@ -236,6 +241,7 @@ Routes dưới đây là contract frontend đề xuất cho implementation.
 | C15 | Profile | `/me/profile` | Yes | P1 |
 | C16 | User Dashboard | `/me` | Yes (`CUSTOMER`) | P1 |
 | C17 | Booking History | `/me/bookings` | Yes (`CUSTOMER`) | P1 |
+| C18 | Góc điện ảnh | `/goc-dien-anh`, `/goc-dien-anh/chuyen-muc/:category`, `/goc-dien-anh/:articleId` | No | P1 |
 
 ---
 
@@ -256,6 +262,7 @@ Routes dưới đây là contract frontend đề xuất cho implementation.
 | A01 | Dashboard | `/admin` | P1 |
 | A02 | Movies | `/admin/movies` | P1 |
 | A02b | Home Banners | `/admin/banners` | P1 |
+| A02c | Góc điện ảnh | `/admin/articles` | P1 |
 | A03 | Cinemas | `/admin/cinemas` | P1 |
 | A04 | Auditoriums & Seats | `/admin/auditoriums` | P1 |
 | A05 | Showtimes | `/admin/showtimes` | P1 |
@@ -421,13 +428,14 @@ Không dùng shadow dày cho card thông thường.
 Desktop:
 
 ```text
-Logo | Phim | Rạp | Tìm kiếm | Vé của tôi | Tài khoản
+Logo | Phim ▾ | Góc điện ảnh ▾ | Rạp ▾ | Tìm kiếm | Tài khoản | Đặt vé ngay
 ```
 
 Yêu cầu:
 
 - sticky nhẹ khi scroll;
-- chi nhánh đang chọn hiển thị rõ;
+- nút `Đặt vé ngay` chuyển đến biểu mẫu đặt vé trên trang chủ;
+- các nhóm xổ xuống mở bằng nút có `aria-expanded`. Escape đóng nhóm và trả focus về nút;
 - CTA hoặc navigation active không dùng quá nhiều accent màu.
 - sau khi đăng nhập, `Tài khoản` mở menu gồm `Dashboard` và `Đăng xuất`;
 - `Dashboard` dẫn đến `/me` với `CUSTOMER`, `/staff` với `TICKET_STAFF`, và `/admin` với `CINEMA_MANAGER` hoặc `SUPER_ADMIN`.
@@ -437,6 +445,8 @@ Mobile:
 ```text
 Logo | Search | Tickets | Menu
 ```
+
+Menu mobile chứa các nhóm điều hướng và lối vào đặt vé nhanh như desktop. Vé và tài khoản có lối vào riêng trong thanh công cụ.
 
 ---
 
@@ -535,11 +545,11 @@ Giúp người dùng nhanh chóng:
 │ Quick Booking                                               │
 │ Movie ▼ | Cinema ▼ | Date ▼ | Search                       │
 ├──────────────────────────────────────────────────────────────┤
-│ Now Showing                                      View all → │
+│ Phim    Đang chiếu / Sắp chiếu                    Tất cả →  │
 │ [Movie] [Movie] [Movie] [Movie]                             │
 ├──────────────────────────────────────────────────────────────┤
-│ Coming Soon                                      View all → │
-│ [Movie] [Movie] [Movie] [Movie]                             │
+│ Góc điện ảnh         Tất cả / Blog / Bình luận / Tin       │
+│ Bài viết mới trong chuyên mục                             │
 ├──────────────────────────────────────────────────────────────┤
 │ Cinemas                                                     │
 ├──────────────────────────────────────────────────────────────┤
@@ -587,6 +597,12 @@ Mobile:
 - no featured movie → bỏ hero, không để empty block;
 - no movies → informative empty state;
 - API failure → retry.
+
+---
+
+# C18 — Góc điện ảnh
+
+Trang chủ giới thiệu tối đa ba bài mới trong chuyên mục đang chọn. Trang Góc điện ảnh có đường dẫn riêng cho mỗi chuyên mục và danh sách phân trang, sắp bài mới nhất trước. Mỗi bài có tiêu đề, tóm tắt, chuyên mục, ngày xuất bản và ảnh bìa nếu có. Trang chi tiết ưu tiên một cột đọc với lối quay về chuyên mục. Danh sách và chi tiết có trạng thái tải, rỗng hoặc lỗi tương ứng.
 
 ---
 
@@ -1336,6 +1352,12 @@ Actions:
 # A02b — Quản lý banner (`/admin/banners`)
 
 Chỉ Super Admin thấy mục này. Danh sách có ảnh xem trước, phim hoặc mô tả quảng cáo, loại, trạng thái, lịch, nút lên/xuống, sửa và lưu trữ. Form cho phép không chọn phim khi tạo banner ảnh quảng cáo; trường mô tả ảnh khi đó là bắt buộc. Quảng cáo hiển thị toàn ảnh và không có CTA/liên kết. Banner video cần chọn phim có trailer đã tải ở trang Phim. Form còn có tải ảnh Cloudinary, trạng thái, thứ tự và khoảng thời gian theo giờ địa phương. Hiển thị loading, empty, lỗi và khóa thao tác trong lúc lưu. Lỗi xung đột phiên bản yêu cầu tải lại trước khi sửa tiếp.
+
+---
+
+# A02c — Quản lý Góc điện ảnh (`/admin/articles`)
+
+Super Admin xem bài theo trạng thái, mở bài đã xuất bản và tạo hoặc sửa bài trong dialog. Form gồm chuyên mục, tiêu đề, tóm tắt, nội dung văn bản và ảnh bìa tùy chọn. Từ bản nháp có thể lưu nháp hoặc xuất bản. Với bài công khai, thao tác lưu giữ trạng thái xuất bản và thao tác gỡ đưa bài về nháp. Xung đột phiên bản yêu cầu mở lại bài trước khi sửa tiếp.
 
 ---
 

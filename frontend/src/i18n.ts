@@ -54,6 +54,53 @@ const catalogTranslations = {
 
 for (const language of ['vi', 'en'] as const) i18n.addResourceBundle(language, 'translation', catalogTranslations[language], true)
 
+const editorialTranslations = {
+  vi: {
+    siteNavigation: 'Điều hướng chính', openSiteMenu: 'Menu chính',
+    editorial: 'Góc điện ảnh', editorialBlog: 'Blog điện ảnh', editorialReviews: 'Bình luận phim',
+    editorialNews: 'Tin điện ảnh', editorialGenres: 'Thể loại phim', editorialAll: 'Tất cả bài viết',
+    editorialCategories: 'Chuyên mục', editorialRecent: 'Bài viết mới', editorialPages: 'Phân trang bài viết',
+    editorialLoading: 'Đang tải bài viết…', editorialLoadError: 'Không thể tải bài viết.',
+    editorialEmpty: 'Chuyên mục này chưa có bài viết.', editorialCategoryMissing: 'Không tìm thấy chuyên mục.',
+    editorialArticleUnavailable: 'Bài viết hiện không có sẵn.',
+    editorialSavedPublic: 'Đã lưu bài viết công khai.', editorialSavedDraft: 'Đã lưu bản nháp.',
+    editorialNew: 'Viết bài', editorialAdminEmpty: 'Chưa có bài viết. Hãy chọn Viết bài để bắt đầu.',
+    editorialPublished: 'Đã xuất bản', editorialDraft: 'Bản nháp', editorialRead: 'Xem bài', editorialEdit: 'Sửa bài',
+    editorialTitle: 'Tiêu đề', editorialSummary: 'Tóm tắt', editorialBody: 'Nội dung',
+    editorialCover: 'Đường dẫn ảnh bìa', editorialInvalidCover: 'Đường dẫn ảnh bìa phải là một địa chỉ HTTPS hợp lệ.',
+    editorialUpload: 'Tải ảnh lên', editorialUploading: 'Đang tải ảnh…',
+    editorialImageLimit: 'Chỉ nhận ảnh JPEG, PNG hoặc WebP tối đa 3 MB.', editorialImageError: 'Không thể tải ảnh lên.',
+    editorialMissingFields: 'Hãy nhập tiêu đề, tóm tắt và nội dung bài viết.',
+    editorialConflict: 'Bài viết đã được cập nhật ở nơi khác. Hãy đóng và mở lại bài để tải bản mới nhất.',
+    editorialSaveError: 'Không thể lưu bài viết. Vui lòng thử lại.',
+    editorialUnpublish: 'Gỡ xuất bản', editorialSave: 'Lưu thay đổi', editorialSaveDraft: 'Lưu bản nháp',
+    editorialSaving: 'Đang lưu…', editorialPublish: 'Xuất bản',
+  },
+  en: {
+    siteNavigation: 'Main navigation', openSiteMenu: 'Main menu',
+    editorial: 'Cinema journal', editorialBlog: 'Cinema blog', editorialReviews: 'Movie reviews',
+    editorialNews: 'Cinema news', editorialGenres: 'Movie genres', editorialAll: 'All articles',
+    editorialCategories: 'Categories', editorialRecent: 'Latest articles', editorialPages: 'Article pages',
+    editorialLoading: 'Loading articles…', editorialLoadError: 'Unable to load the articles.',
+    editorialEmpty: 'There are no articles in this category yet.', editorialCategoryMissing: 'Category not found.',
+    editorialArticleUnavailable: 'This article is currently unavailable.',
+    editorialSavedPublic: 'Public article saved.', editorialSavedDraft: 'Draft saved.',
+    editorialNew: 'Write an article', editorialAdminEmpty: 'There are no articles yet. Select Write an article to start.',
+    editorialPublished: 'Published', editorialDraft: 'Draft', editorialRead: 'View article', editorialEdit: 'Edit article',
+    editorialTitle: 'Title', editorialSummary: 'Summary', editorialBody: 'Body',
+    editorialCover: 'Cover image URL', editorialInvalidCover: 'Enter a valid HTTPS URL for the cover image.',
+    editorialUpload: 'Upload image', editorialUploading: 'Uploading image…',
+    editorialImageLimit: 'Upload a JPEG, PNG, or WebP image up to 3 MB.', editorialImageError: 'Unable to upload the image.',
+    editorialMissingFields: 'Enter a title, summary, and body for the article.',
+    editorialConflict: 'This article was updated elsewhere. Close and reopen it to load the latest version.',
+    editorialSaveError: 'Unable to save the article. Please try again.',
+    editorialUnpublish: 'Unpublish', editorialSave: 'Save changes', editorialSaveDraft: 'Save draft',
+    editorialSaving: 'Saving…', editorialPublish: 'Publish',
+  },
+}
+
+for (const language of ['vi', 'en'] as const) i18n.addResourceBundle(language, 'translation', editorialTranslations[language], true)
+
 i18n.on('languageChanged', (language) => {
   document.documentElement.lang = language === 'en' ? 'en' : 'vi'
   document.title = i18n.t('appTitle')

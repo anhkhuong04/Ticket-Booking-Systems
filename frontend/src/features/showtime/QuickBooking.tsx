@@ -1,10 +1,11 @@
-import { ArrowRight, CalendarDays, Clapperboard, Clock3, MapPin } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { displayLocale } from '../../i18n'
 import { getMovies, type Movie } from '../catalog/catalogApi'
 import { getOpenShowtimes, getShowtimeAvailability, type Showtime, type ShowtimeAvailability } from './showtimeApi'
+import { BookingPicker } from './BookingPicker'
 
 type LoadState<T> = { kind: 'idle' } | { kind: 'loading' } | { kind: 'loaded'; data: T } | { kind: 'error' }
 
@@ -94,29 +95,20 @@ export function QuickBooking() {
   return <section id="dat-ve-nhanh" className="catalog-quick scroll-mt-28" aria-labelledby="quick-booking-title">
     <h2 id="quick-booking-title" className="sr-only">{t('quickBooking')}</h2>
     <form className="catalog-quick-form" onSubmit={(event) => { event.preventDefault(); if (showtimeId) navigate(`/showtimes/${showtimeId}/seats`) }}>
-      <label>
-        <Clapperboard size={17} aria-hidden="true" />
-        <select aria-label={t('chooseMovie')} className="control" value={movieId} disabled={movies.kind !== 'loaded'} onChange={(event) => changeMovie(event.target.value)}>
-          <option value="">{t('chooseMovie')}</option>
-          {movies.kind === 'loaded' && movies.data.map((movie) => <option key={movie.id} value={movie.id}>{movie.title}</option>)}
-        </select>
-      </label>
-      <label>
-        <MapPin size={17} aria-hidden="true" />
-        <select aria-label={t('chooseCinema')} className="control" value={cinemaId} disabled={!movieId || availability.kind !== 'loaded' || !cinemas.length} onChange={(event) => changeCinema(event.target.value)}>
-          <option value="">{availability.kind === 'loading' ? t('loadingCinemas') : t('chooseCinema')}</option>
-          {cinemas.map((cinema) => <option key={cinema.cinemaId} value={cinema.cinemaId}>{cinema.cinemaName}</option>)}
-        </select>
-      </label>
-      <label>
-        <CalendarDays size={17} aria-hidden="true" />
+      <BookingPicker step={1} label={t('chooseMovie')} value={movieId} onChange={changeMovie}
+        choices={movies.kind === 'loaded' ? movies.data.map((movie) => ({ value: movie.id, label: movie.title })) : []} />
+      <BookingPicker step={2} label={t('chooseCinema')} value={cinemaId} onChange={changeCinema}
+        placeholder={availability.kind === 'loading' ? t('loadingCinemas') : undefined}
+        choices={cinemas.map((cinema) => ({ value: cinema.cinemaId, label: cinema.cinemaName }))} />
+      <label className="catalog-quick-field">
+        <span className="catalog-quick-step" aria-hidden="true">3</span>
         <select aria-label={t('chooseDate')} className="control" value={date} disabled={!cinemaId || !dates.length} onChange={(event) => changeDate(event.target.value)}>
           <option value="">{t('chooseDate')}</option>
           {dates.map((value) => <option key={value} value={value}>{formatDate(value)}</option>)}
         </select>
       </label>
-      <label>
-        <Clock3 size={17} aria-hidden="true" />
+      <label className="catalog-quick-field">
+        <span className="catalog-quick-step" aria-hidden="true">4</span>
         <select aria-label={t('chooseSession')} className="control" value={showtimeId} disabled={!date || showtimes.kind !== 'loaded' || !availableShowtimes.length} onChange={(event) => setShowtimeId(event.target.value)}>
           <option value="">{showtimes.kind === 'loading' ? t('loadingSessions') : t('quickTimePlaceholder')}</option>
           {availableShowtimes.map((showtime) => <option key={showtime.id} value={showtime.id}>{formatShowtime(showtime)}</option>)}

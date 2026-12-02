@@ -259,6 +259,8 @@ C14 Reset Password
 
 **Hero banner:** lấy banner đã xuất bản từ API. Banner chính nằm giữa trên nền trắng, desktop có mép ảnh liền kề khi có nhiều slide. Người xem chuyển banner bằng nút ở hai cạnh. Banner phim hiện tên phim và CTA dưới khung ảnh hoặc trailer, video có controls. Không có banner hợp lệ thì bỏ hero. Thanh mua vé nhanh cao hơn và gối lên một phần mép dưới banner.
 
+Thanh mua vé nhanh có viền đỏ và bốn bước được đánh số. Danh sách phim và rạp mở xuống dưới với tối đa năm hàng nhìn thấy ban đầu. Lưới phim trang chủ có tối đa hai hàng.
+
 
 ## 6.1. Mục tiêu
 
@@ -343,6 +345,8 @@ Header dùng chung → tiêu đề Blog điện ảnh → lưới bài viết �
 
 # 7. C02 — Movie List
 
+Chọn thể loại là áp dụng ngay. Ô nhập tên tự cập nhật kết quả sau một nhịp ngắn.
+
 ## 7.1. Desktop
 
 ```text
@@ -396,8 +400,6 @@ Filter drawer:
 │                             │
 │ Phân loại tuổi              │
 │ [Tất cả ▼]                  │
-│                             │
-│ [Xóa bộ lọc] [Áp dụng]      │
 └──────────────────────────────┘
 ```
 

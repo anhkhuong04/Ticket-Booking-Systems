@@ -557,7 +557,7 @@ Giúp người dùng nhanh chóng:
 
 ## Hero
 
-Thanh mua vé nhanh gối lên một phần mép dưới banner với vùng chọn và nút lớn. Trên mobile thanh hiển thị theo hai cột khi đủ chiều rộng và nút mua vé chiếm một hàng. Trạng thái tải, lỗi và thử lại của suất chiếu được đọc từ API hiện tại.
+Thanh mua vé nhanh có viền đỏ và gối lên một phần mép dưới banner. Bốn bước có số từ 1 đến 4. Danh sách phim và rạp luôn mở xuống dưới, hiển thị tối đa năm lựa chọn cùng lúc và cuộn để xem phần còn lại. Trên mobile thanh hiển thị theo hai cột khi đủ chiều rộng và nút mua vé chiếm một hàng. Trạng thái tải, lỗi và thử lại của suất chiếu được đọc từ API hiện tại. Khu vực phim hiển thị tối đa hai hàng. Tab đang chọn đổi màu chữ và có gạch dưới, nội dung đổi với hiệu ứng ngắn theo tùy chọn giảm chuyển động.
 
 ## Movie Card
 
@@ -600,6 +600,8 @@ Trang chủ giới thiệu tối đa ba bài mới. Menu Góc điện ảnh ch�
 ## Objective
 
 Tìm phim đang chiếu hoặc sắp chiếu nhanh chóng.
+
+Trang `/movies` áp dụng thể loại ngay khi chọn. Tìm theo tên tự cập nhật URL và kết quả sau khi người dùng ngừng gõ. Bộ lọc thể loại trên mobile tự đóng sau khi chọn.
 
 ## Content
 

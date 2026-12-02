@@ -1,9 +1,9 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, it, vi } from 'vitest'
 import { MovieDetailPage, MoviesPage } from './CatalogPages'
-import { getMovie, getMovies, type MovieDetail } from './catalogApi'
+import { getGenres, getMovie, getMovies, type MovieDetail } from './catalogApi'
 
 vi.mock('./catalogApi', () => ({ getMovie: vi.fn(), getMovies: vi.fn(), getGenres: vi.fn().mockResolvedValue([]) }))
 vi.mock('../account/ageAdvisory', () => ({ ProfileAgeAdvisory: () => null }))
@@ -38,4 +38,20 @@ it('keeps the catalog filters after visiting a film and interacting with its sho
   await user.click(back)
   expect(await screen.findByRole('searchbox', { name: 'Tìm theo tên phim' })).toHaveValue('bat')
   expect(getMovies).toHaveBeenLastCalledWith({ status: 'NOW_SHOWING', q: 'bat', genre: 'animation', page: 0 })
+})
+
+it('applies the selected genre immediately and searches as the user types', async () => {
+  vi.mocked(getGenres).mockResolvedValue([{ id: 'animation', slug: 'animation', name: 'Animation' }])
+  vi.mocked(getMovies).mockResolvedValue({ content: [movie], page: 0, size: 20, totalElements: 1, totalPages: 1 })
+  render(<MemoryRouter><MoviesPage /></MemoryRouter>)
+
+  await screen.findByRole('option', { name: 'Animation' })
+  expect(screen.queryByRole('button', { name: 'Áp dụng' })).not.toBeInTheDocument()
+  fireEvent.change(screen.getByRole('combobox', { name: 'Thể loại' }), { target: { value: 'animation' } })
+  await waitFor(() => expect(getMovies).toHaveBeenLastCalledWith({ status: 'NOW_SHOWING', q: undefined, genre: 'animation', page: 0 }))
+  const search = screen.getByRole('searchbox', { name: 'Tìm theo tên phim' })
+  search.focus()
+  fireEvent.change(search, { target: { value: 'Bát Tiên' } })
+  await waitFor(() => expect(getMovies).toHaveBeenLastCalledWith({ status: 'NOW_SHOWING', q: 'Bát Tiên', genre: 'animation', page: 0 }))
+  expect(search).toHaveFocus()
 })

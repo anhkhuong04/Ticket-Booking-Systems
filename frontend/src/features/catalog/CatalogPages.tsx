@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clock3, MapPin, Play, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -12,8 +12,8 @@ import { getHomeBanners, type HomeBanner } from './bannerApi'
 import { getCinemas, getGenres, getMovie, getMovies, type Cinema, type Genre, type Movie } from './catalogApi'
 import './catalog.css'
 
-const loadNowShowing = () => getMovies({ status: 'NOW_SHOWING', size: 4 }).then((page) => page.content)
-const loadComingSoon = () => getMovies({ status: 'COMING_SOON', size: 4 }).then((page) => page.content)
+const loadNowShowing = () => getMovies({ status: 'NOW_SHOWING', size: 8 }).then((page) => page.content)
+const loadComingSoon = () => getMovies({ status: 'COMING_SOON', size: 8 }).then((page) => page.content)
 
 function MoviePoster({ movie, priority = false }: { movie: Movie; priority?: boolean }) {
   return movie.posterUrl
@@ -117,18 +117,20 @@ export function HomePage() {
       <div className="catalog-container home-quick-wrap"><QuickBooking /></div>
     </div>
     <div className="catalog-container">
-      <section className="catalog-section" aria-labelledby="home-films-heading">
+      <section className="catalog-section catalog-home-movies" aria-labelledby="home-films-heading">
         <header className="catalog-section-heading home-films-header">
           <h2 id="home-films-heading" className="catalog-section-title">{t('movies')}</h2>
-          <div className="catalog-status" role="group" aria-label={t('movies')}>
+          <div className="catalog-status catalog-movie-tabs" role="group" aria-label={t('movies')}>
             <button type="button" aria-pressed={season === 'NOW_SHOWING'} onClick={() => setSeason('NOW_SHOWING')}>{t('nowShowing')}</button>
             <button type="button" aria-pressed={season === 'COMING_SOON'} onClick={() => setSeason('COMING_SOON')}>{t('comingSoon')}</button>
           </div>
           <Link className="catalog-text-action" to={`/movies?status=${season}`}>{t('all')} <ArrowRight size={18} aria-hidden="true" /></Link>
         </header>
-        {selected.state.kind === 'loading' ? <MovieSkeletons /> : selected.state.kind === 'error'
+        <div key={season} className="catalog-home-movie-results">
+        {selected.state.kind === 'loading' ? <MovieSkeletons count={8} /> : selected.state.kind === 'error'
           ? <ErrorBlock retry={selected.retry} /> : selected.state.data.length
             ? <MovieGrid movies={selected.state.data} /> : <p className="catalog-message">{t(season === 'NOW_SHOWING' ? 'noNowShowing' : 'noComingSoon')}</p>}
+        </div>
       </section>
       <EditorialPreview />
     </div>
@@ -139,35 +141,36 @@ function MovieFilters({ query, genre, genres, onFilter }: {
   query: string
   genre: string
   genres: Genre[]
-  onFilter: (query: string, genre: string) => void
+  onFilter: (query: string, genre: string, replace?: boolean) => void
 }) {
   const { t } = useTranslation()
   const drawer = useRef<HTMLDialogElement>(null)
-  const search = useRef<HTMLInputElement>(null)
+  const [draft, setDraft] = useState({ source: query, value: query })
+  const search = draft.source === query ? draft.value : query
+  if (draft.source !== query) setDraft({ source: query, value: query })
   const activeGenre = genres.find((item) => item.slug === genre)?.name ?? genre
   const genreOptions = () => <><option value="">{t('allGenres')}</option>{genres.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}</>
 
-  function submit(event: FormEvent<HTMLFormElement>, inDrawer: boolean) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const isDesktop = window.matchMedia?.('(min-width: 48rem)').matches ?? true
-    const selectedGenre = inDrawer || isDesktop ? String(data.get('genre') ?? '') : genre
-    onFilter(search.current?.value.trim() ?? '', selectedGenre)
-    if (inDrawer) drawer.current?.close()
-  }
+  useEffect(() => {
+    const next = search.trim()
+    if (next === query) return
+    const timeout = window.setTimeout(() => onFilter(next, genre, true), 300)
+    return () => window.clearTimeout(timeout)
+  }, [search, query, genre, onFilter])
 
   return <>
-    <form className="catalog-filter" role="search" onSubmit={(event) => submit(event, false)}>
+    <form className="catalog-filter" role="search" onSubmit={(event) => {
+      event.preventDefault()
+      if (search.trim() !== query) onFilter(search.trim(), genre, true)
+    }}>
       <label className="catalog-search">
         <span className="sr-only">{t('searchMovie')}</span>
         <Search size={19} aria-hidden="true" />
-        <input className="control" name="q" key={query} ref={search} type="search" defaultValue={query} placeholder={t('searchMovie')} />
+        <input className="control" name="q" type="search" value={search} placeholder={t('searchMovie')}
+          onChange={(event) => setDraft({ source: query, value: event.target.value })} />
       </label>
-      <select key={genre} name="genre" defaultValue={genre} className="control hidden md:block" aria-label={t('genre')}>{genreOptions()}</select>
-      <button type="submit" className="primary-button">
-        <Search className="md:hidden" size={19} aria-hidden="true" />
-        <span className="sr-only md:not-sr-only">{t('apply')}</span>
-      </button>
+      <select name="genre" value={genre} onChange={(event) => onFilter(search.trim(), event.target.value)}
+        className="control hidden md:block" aria-label={t('genre')}>{genreOptions()}</select>
       <button type="button" className={`secondary-button catalog-filter-toggle ${genre ? 'catalog-filter-active' : ''}`}
         aria-label={genre ? `${t('catalogFilters')} – ${activeGenre}` : t('catalogFilters')} onClick={() => drawer.current?.showModal()}>
         <SlidersHorizontal size={19} aria-hidden="true" />
@@ -175,17 +178,17 @@ function MovieFilters({ query, genre, genres, onFilter }: {
       </button>
     </form>
     <dialog ref={drawer} className="catalog-filter-drawer" aria-labelledby="catalog-filter-title">
-      <form onSubmit={(event) => submit(event, true)}>
         <header className="catalog-section-heading">
           <h2 id="catalog-filter-title" className="catalog-section-title">{t('catalogFilters')}</h2>
           <button type="button" className="grid size-11 place-items-center rounded-lg" onClick={() => drawer.current?.close()} aria-label={t('closeCatalogFilters')}><X size={22} aria-hidden="true" /></button>
         </header>
         <label className="mt-5 block text-sm font-semibold">
           {t('genre')}
-          <select key={genre} name="genre" defaultValue={genre} className="control mt-2">{genreOptions()}</select>
+          <select name="genre" value={genre} className="control mt-2" onChange={(event) => {
+            onFilter(search.trim(), event.target.value)
+            drawer.current?.close()
+          }}>{genreOptions()}</select>
         </label>
-        <button type="submit" className="primary-button mt-6 w-full">{t('apply')}</button>
-      </form>
     </dialog>
   </>
 }
@@ -203,16 +206,19 @@ export function MoviesPage() {
   const genres = useCatalogQuery(getGenres)
   const options = genres.state.kind === 'loaded' ? genres.state.data : []
 
-  const update = (values: Record<string, string>) => {
+  const update = useCallback((values: Record<string, string>, replace = false) => {
     const next = new URLSearchParams(searchParams)
     Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key))
-    setSearchParams(next)
-  }
+    setSearchParams(next, { replace })
+  }, [searchParams, setSearchParams])
+  const applyFilters = useCallback((q: string, nextGenre: string, replace?: boolean) => {
+    update({ q, genre: nextGenre, page: '' }, replace)
+  }, [update])
 
   return <main className="catalog-page catalog-container catalog-index">
     <h1 className="catalog-title">{t('movies')}</h1>
     <div id="bo-loc-phim" className="catalog-index-toolbar scroll-mt-28">
-      <div className="catalog-status" aria-label={t('movies')}>
+      <div className="catalog-status catalog-movie-tabs" role="group" aria-label={t('movies')}>
         {(query.trim() || !status) && <button type="button" aria-pressed={!status} onClick={() => update({ status: 'ALL', page: '' })}>{t('allMovies')}</button>}
         <button type="button" aria-pressed={status === 'NOW_SHOWING'} onClick={() => update({ status: 'NOW_SHOWING', page: '' })}>
           {t('nowShowing')}
@@ -221,7 +227,7 @@ export function MoviesPage() {
           {t('comingSoon')}
         </button>
       </div>
-      <MovieFilters query={query} genre={genre} genres={options} onFilter={(q, nextGenre) => update({ q, genre: nextGenre, page: '' })} />
+      <MovieFilters query={query} genre={genre} genres={options} onFilter={applyFilters} />
     </div>
     <section className="catalog-results" aria-busy={movies.state.kind === 'loading'}>
       {movies.state.kind === 'loading' ? <MovieSkeletons count={8} /> : movies.state.kind === 'error'

@@ -59,7 +59,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO lak_runti
 REVOKE UPDATE, DELETE, TRUNCATE, TRIGGER ON audit_logs FROM lak_runtime;
 ```
 
-Tạo role/password và chạy migration bằng owner trước; cấp lại quyền sau mỗi migration nếu không có provisioning riêng. Không grant runtime vào migrator. Không vô hiệu trigger để sửa/xóa audit. Reverse proxy phải bỏ Forwarded/X-Forwarded-* do client gửi, tự đặt trusted headers; TLS tại proxy, origin HTTPS explicit. Backup/restore/rollback và container deployment vẫn thuộc LAK-102–104.
+Tạo role/password và chạy migration bằng owner trước; cấp lại quyền sau mỗi migration nếu không có provisioning riêng. Không grant runtime vào migrator. Không vô hiệu trigger để sửa/xóa audit. Reverse proxy phải bỏ Forwarded/X-Forwarded-* do client gửi, tự đặt trusted headers; TLS tại proxy, origin HTTPS explicit. Xem [Docker staging và phục hồi PostgreSQL](staging-deployment.md) để triển khai với migration job riêng, cấp quyền runtime và diễn tập backup/restore/rollback.
 
 Media chuyển qua backend để kiểm tra byte count thực. Cloudinary preset không chứng minh size limit; tham khảo [upload presets](https://cloudinary.com/documentation/upload_presets). Adapter gửi allowed_formats và từ chối format/URL response sai; timeout/lỗi không log provider body. Test dùng provider giả tại boundary, chưa thực hiện upload vào tài khoản Cloudinary thật.
 

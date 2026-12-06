@@ -1,0 +1,120 @@
+x-database: &database
+  POSTGRES_DB: lak
+  POSTGRES_USER: lak_admin
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      <<: *database
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD}
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:?set FLYWAY_PASSWORD}
+      LAK_RUNTIME_PASSWORD: ${LAK_RUNTIME_PASSWORD:?set LAK_RUNTIME_PASSWORD}
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./staging/bootstrap.sql:/docker-entrypoint-initdb.d/10-lak.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "lak_admin", "-d", "lak"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+    command: ["sh", "-ec", "exec redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\""]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    # Match the Flyway version managed by Spring Boot in backend/pom.xml.
+    image: redgate/flyway:12.4.0
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/lak
+      FLYWAY_USER: lak_flyway
+      FLYWAY_PASSWORD: ${FLYWAY_PASSWORD:?set FLYWAY_PASSWORD}
+      FLYWAY_CONNECT_RETRIES: 15
+    volumes:
+      - ../backend/src/main/resources/db/migration:/flyway/sql:ro
+    command: ["migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  grants:
+    image: postgres:17-alpine
+    user: postgres
+    environment:
+      PGHOST: postgres
+      PGDATABASE: lak
+      PGUSER: lak_flyway
+      PGPASSWORD: ${FLYWAY_PASSWORD:?set FLYWAY_PASSWORD}
+    volumes:
+      - ./staging/grants.sql:/grants.sql:ro
+    entrypoint: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/grants.sql"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  backend:
+    image: lak-backend:${LAK_IMAGE_TAG:?set LAK_IMAGE_TAG}
+    build:
+      context: ../backend
+      args:
+        LAK_REVISION: ${LAK_REVISION:?set LAK_REVISION}
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_FLYWAY_ENABLED: "false"
+      POSTGRES_URL: jdbc:postgresql://postgres:5432/lak
+      POSTGRES_USER: lak_runtime
+      POSTGRES_PASSWORD: ${LAK_RUNTIME_PASSWORD:?set LAK_RUNTIME_PASSWORD}
+      FLYWAY_USER: lak_flyway
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD}
+      CORS_ALLOWED_ORIGINS: ${LAK_ORIGIN:?set LAK_ORIGIN}
+      JWT_HMAC_SECRET: ${JWT_HMAC_SECRET:?set JWT_HMAC_SECRET}
+      TICKET_QR_SIGNING_SECRET: ${TICKET_QR_SIGNING_SECRET:?set TICKET_QR_SIGNING_SECRET}
+      SANDBOX_PAYMENT_WEBHOOK_SECRET: ${SANDBOX_PAYMENT_WEBHOOK_SECRET:?set SANDBOX_PAYMENT_WEBHOOK_SECRET}
+      SANDBOX_PAYMENT_CHECKOUT_URL: ${LAK_ORIGIN:?set LAK_ORIGIN}/payments/sandbox
+      PASSWORD_RESET_URL: ${LAK_ORIGIN:?set LAK_ORIGIN}/reset-password
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+    depends_on:
+      grants:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  frontend:
+    image: lak-frontend:${LAK_IMAGE_TAG:?set LAK_IMAGE_TAG}
+    build:
+      context: ../frontend
+      args:
+        LAK_REVISION: ${LAK_REVISION:?set LAK_REVISION}
+        VITE_API_URL: ${LAK_ORIGIN:?set LAK_ORIGIN}
+    ports:
+      - "${LAK_BIND_ADDRESS:-127.0.0.1}:${LAK_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - "${LAK_TLS_DIR:?set LAK_TLS_DIR}:/etc/lak/tls:ro"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1:8443/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  database:
+  redis:

@@ -7,11 +7,12 @@ import { LanguageSwitcher } from '../../shared/i18n/LanguageSwitcher'
 import { forgotPassword, resetPassword } from './authApi'
 import { useAuth } from './AuthProvider'
 import logo from '../../assets/logo-banners/logo.png'
+import loginBackground from '../../assets/bg-login.png'
 
 function AuthCard({ title, children, loginLayout = false }: { title: string; children: React.ReactNode; loginLayout?: boolean }) {
   const { t } = useTranslation()
   if (loginLayout) {
-    return <main className="relative flex min-h-screen items-center justify-end overflow-hidden bg-slate-950 bg-cover bg-center bg-no-repeat p-4 sm:p-8 lg:p-12" style={{ backgroundImage: "url('/posters/now_showing/bg-login.png')" }}>
+    return <main className="relative flex min-h-screen items-center justify-end overflow-hidden bg-slate-950 bg-cover bg-center bg-no-repeat p-4 sm:p-8 lg:p-12" style={{ backgroundImage: `url(${loginBackground})` }}>
       <div className="absolute inset-0 bg-slate-950/25" aria-hidden="true" />
       <section className="relative w-full max-w-[472px] rounded-2xl border border-white/60 bg-white/95 px-6 py-6 shadow-2xl sm:px-10 sm:py-8 lg:mr-[5vw]">
         <div className="mx-auto w-full max-w-md">

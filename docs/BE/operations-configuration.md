@@ -33,6 +33,7 @@ Actuator chỉ expose `health`, `info`, `metrics`; health detail không công kh
 Spring Boot cung cấp health indicator cho datasource và Redis. Endpoint
 `/api/health` đồng thời ghi metric `lak.dependency.health.checks` theo
 `dependency` (`postgresql`/`redis`) và `status` (`up`/`down`).
+Overlay staging cung cấp dashboard, cảnh báo và endpoint Prometheus nội bộ. Xem [runbook LAK-103](incident-runbook.md) để cấu hình kênh trực và xử lý sự cố.
 
 ## Profile
 

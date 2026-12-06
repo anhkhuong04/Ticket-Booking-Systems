@@ -6,6 +6,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
+import com.lak.moviebooking.common.observability.OperationalCounters;
+import com.lak.moviebooking.common.observability.OperationalCounters.Event;
 import com.lak.moviebooking.common.outbox.application.NewOutboxEvent;
 import com.lak.moviebooking.common.outbox.application.OutboxEventWriter;
 import com.lak.moviebooking.reservation.application.SeatAvailabilityEvent;
@@ -25,16 +27,18 @@ class ExpiredSeatHoldReleaser {
     private final ShowtimeSeatInventory showtimeSeatInventory;
     private final OutboxEventWriter outboxEventWriter;
     private final RedisSeatHoldTtlStore redisSeatHoldTtlStore;
+    private final OperationalCounters metrics;
 
     ExpiredSeatHoldReleaser(
             JdbcTemplate jdbcTemplate,
             ShowtimeSeatInventory showtimeSeatInventory,
             OutboxEventWriter outboxEventWriter,
-            RedisSeatHoldTtlStore redisSeatHoldTtlStore) {
+            RedisSeatHoldTtlStore redisSeatHoldTtlStore, OperationalCounters metrics) {
         this.jdbcTemplate = jdbcTemplate;
         this.showtimeSeatInventory = showtimeSeatInventory;
         this.outboxEventWriter = outboxEventWriter;
         this.redisSeatHoldTtlStore = redisSeatHoldTtlStore;
+        this.metrics = metrics;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -55,6 +59,7 @@ class ExpiredSeatHoldReleaser {
                 atUtc(now), hold.id());
         appendSeatEvent("SEATS_UPDATED", hold, releasedSeatIds);
         appendSeatEvent("HOLD_EXPIRED", hold, releasedSeatIds);
+        metrics.afterCommit(Event.HOLD_EXPIRED);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

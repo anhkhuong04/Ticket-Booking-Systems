@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: LAK
+    folder: LAK
+    type: file
+    options:
+      path: /var/lib/lak-dashboards

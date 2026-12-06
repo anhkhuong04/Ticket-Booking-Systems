@@ -23,6 +23,8 @@ Stage ps -a
 
 Kiểm tra HTTPS `/login` và `/api/health` từ origin đã cấu hình bằng client tin cậy CA staging. Backend readiness kiểm tra PostgreSQL và Redis qua `/api/health`, còn frontend health check xác nhận Nginx phục vụ HTTPS. Profile `prod` tắt seed demo và route xác nhận sandbox local. Nghiệm thu giao dịch trên staging có thể dùng callback sandbox được ký từ fixture theo LAK-104.
 
+Bật dashboard và cảnh báo theo [runbook LAK-103](incident-runbook.md) khi cần giám sát staging.
+
 ## Nâng cấp và sao lưu
 
 Ghi lại commit, tag hoặc digest frontend/backend đang chạy và version schema. Build trước image mới, sau đó dừng ingress và backend trong cửa sổ bảo trì. Dừng backend giúp ngừng cả worker và job ghi dữ liệu trong thời gian chụp backup.

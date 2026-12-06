@@ -15,6 +15,8 @@ import java.util.stream.Collectors;
 import com.lak.moviebooking.booking.application.BookingPaymentAccess;
 import com.lak.moviebooking.booking.application.PaymentBooking;
 import com.lak.moviebooking.common.application.error.ApplicationException;
+import com.lak.moviebooking.common.observability.OperationalCounters;
+import com.lak.moviebooking.common.observability.OperationalCounters.Event;
 import com.lak.moviebooking.common.outbox.application.NewOutboxEvent;
 import com.lak.moviebooking.common.outbox.application.OutboxEventWriter;
 import com.lak.moviebooking.payment.application.PaymentCreateCommand;
@@ -45,6 +47,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess, S
     private final PaymentProperties properties;
     private final SandboxPaymentProvider sandbox;
     private final Clock clock;
+    private final OperationalCounters metrics;
 
     JdbcPaymentManagement(
             JdbcTemplate jdbcTemplate,
@@ -55,7 +58,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess, S
             List<PaymentProvider> providers,
             PaymentProperties properties,
             SandboxPaymentProvider sandbox,
-            Clock clock) {
+            Clock clock, OperationalCounters metrics) {
         this.jdbcTemplate = jdbcTemplate;
         this.bookingAccess = bookingAccess;
         this.seatInventory = seatInventory;
@@ -66,6 +69,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess, S
         this.properties = properties;
         this.sandbox = sandbox;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Override
@@ -94,6 +98,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess, S
                 VALUES (?,?,?,?,?,?,?,NULL,?,?,?)
                 """, payment.id(), payment.bookingId(), payment.provider(), payment.providerTransactionId(), payment.amount(),
                 payment.currency(), payment.status(), atUtc(payment.expiresAt()), atUtc(now), atUtc(now));
+        metrics.afterCommit(Event.PAYMENT_CREATED);
         return view(payment, booking, provider, now);
     }
 
@@ -176,6 +181,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess, S
         if ("SUCCESS".equals(payment.status())) return;
 
         markPaymentSuccess(payment.id(), event, now);
+        metrics.afterCommit(Event.PAYMENT_CONFIRMED);
         if ("PENDING_PAYMENT".equals(booking.status()) && !now.isAfter(booking.hardDeadline())) {
             seatInventory.markSoldForBooking(booking.id(), now);
             bookingAccess.markPaid(booking.id(), now);
@@ -187,6 +193,7 @@ class JdbcPaymentManagement implements PaymentManagement, PaymentRefundAccess, S
         if ("PENDING_PAYMENT".equals(booking.status())) expireBooking(booking, now);
         if ("EXPIRED".equals(booking.status()) || "PENDING_PAYMENT".equals(booking.status())) {
             bookingAccess.markPaymentReview(booking.id(), now);
+            metrics.afterCommit(Event.PAYMENT_LATE);
             outboxEventWriter.append(new NewOutboxEvent("refund.late_payment_requested", "payment", payment.id(),
                     new LatePaymentEvent(booking.id(), payment.id(), payment.amount())));
         }

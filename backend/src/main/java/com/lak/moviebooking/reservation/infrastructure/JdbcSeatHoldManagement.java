@@ -18,6 +18,8 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.lak.moviebooking.common.application.error.ApplicationException;
+import com.lak.moviebooking.common.observability.OperationalCounters;
+import com.lak.moviebooking.common.observability.OperationalCounters.Event;
 import com.lak.moviebooking.common.outbox.application.NewOutboxEvent;
 import com.lak.moviebooking.common.outbox.application.OutboxEventWriter;
 import com.lak.moviebooking.reservation.application.SeatHoldCommand;
@@ -44,6 +46,7 @@ class JdbcSeatHoldManagement implements SeatHoldManagement {
     private final ExpiredSeatHoldReleaser expiredSeatHoldReleaser;
     private final ReservationProperties properties;
     private final Clock clock;
+    private final OperationalCounters metrics;
 
     JdbcSeatHoldManagement(
             JdbcTemplate jdbcTemplate,
@@ -52,7 +55,7 @@ class JdbcSeatHoldManagement implements SeatHoldManagement {
             RedisSeatHoldTtlStore redisSeatHoldTtlStore,
             ExpiredSeatHoldReleaser expiredSeatHoldReleaser,
             ReservationProperties properties,
-            Clock clock) {
+            Clock clock, OperationalCounters metrics) {
         this.jdbcTemplate = jdbcTemplate;
         this.showtimeSeatInventory = showtimeSeatInventory;
         this.outboxEventWriter = outboxEventWriter;
@@ -60,6 +63,7 @@ class JdbcSeatHoldManagement implements SeatHoldManagement {
         this.expiredSeatHoldReleaser = expiredSeatHoldReleaser;
         this.properties = properties;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Override
@@ -96,6 +100,7 @@ class JdbcSeatHoldManagement implements SeatHoldManagement {
         }
         showtimeSeatInventory.markHeld(command.showtimeSeatIds(), holdId, expiresAt, now);
         appendSeatEvent("SEATS_UPDATED", command.showtimeId(), holdId, command.showtimeSeatIds());
+        metrics.afterCommit(Event.HOLD_CREATED);
         afterCommit(() -> redisSeatHoldTtlStore.write(
                 command.showtimeId(), command.showtimeSeatIds(), holdId, Duration.between(now, expiresAt)));
         return new SeatHoldView(holdId, command.showtimeId(), ACTIVE, now, expiresAt, expiresAt, command.showtimeSeatIds());
@@ -222,6 +227,7 @@ class JdbcSeatHoldManagement implements SeatHoldManagement {
         jdbcTemplate.update("UPDATE seat_holds SET status='EXPIRED',updated_at=? WHERE id=? AND status='ACTIVE'", atUtc(now), hold.id());
         appendSeatEvent("SEATS_UPDATED", hold.showtimeId(), hold.id(), releasedSeatIds);
         appendSeatEvent("HOLD_EXPIRED", hold.showtimeId(), hold.id(), releasedSeatIds);
+        metrics.afterCommit(Event.HOLD_EXPIRED);
         afterCommit(() -> redisSeatHoldTtlStore.delete(hold.showtimeId(), releasedSeatIds));
     }
 

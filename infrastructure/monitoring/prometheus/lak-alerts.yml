@@ -1,0 +1,80 @@
+groups:
+  - name: lak-operations
+    rules:
+      - alert: LakBackendUnreachable
+        expr: up{job="lak"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: LAK metrics endpoint is unreachable
+          runbook: docs/BE/incident-runbook.md#dependency
+
+      - alert: LakDependencyDown
+        expr: sum by (job, instance, dependency) (increase(lak_dependency_health_checks_total{job="lak",status="down"}[45s])) > 0
+        for: 20s
+        labels: { severity: critical }
+        annotations:
+          summary: LAK dependency {{ $labels.dependency }} is failing readiness
+          runbook: docs/BE/incident-runbook.md#dependency
+
+      - alert: LakOperationalMetricsStale
+        expr: (time() - lak_ops_last_sample_seconds{job="lak"} > 120) and on (instance, job) (up{job="lak"} == 1)
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: Operational metrics are stale for {{ $labels.source }}
+          runbook: docs/BE/incident-runbook.md#dependency
+
+      - alert: LakHoldExpiryBacklog
+        expr: (lak_hold_overdue{job="lak"} > 0) and on (instance, job) (time() - lak_ops_last_sample_seconds{source="hold"} < 120)
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: Expired seat holds still await release
+          runbook: docs/BE/incident-runbook.md#hold
+
+      - alert: LakPaymentAwaitingCallback
+        expr: (lak_payment_awaiting_callback{job="lak"} > 0) and on (instance, job) (time() - lak_ops_last_sample_seconds{source="payment"} < 120)
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: A payment requires callback reconciliation
+          runbook: docs/BE/incident-runbook.md#payment
+
+      - alert: LakLatePayment
+        expr: increase(lak_payment_late_total{job="lak"}[5m]) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: A verified payment arrived outside the payable state
+          runbook: docs/BE/incident-runbook.md#payment
+
+      - alert: LakPaymentWebhookErrors
+        expr: sum by (job, instance) (increase(http_server_requests_seconds_count{job="lak",method="POST",uri="/api/payments/{provider}/webhook",status=~"[45].."}[5m])) >= 3
+        labels: { severity: warning }
+        annotations:
+          summary: Three or more payment webhook requests failed in five minutes
+          runbook: docs/BE/incident-runbook.md#payment
+
+      - alert: LakRefundNeedsAttention
+        expr: ((lak_refund_failed{job="lak"} + lak_refund_overdue{job="lak"}) > 0) and on (instance, job) (time() - lak_ops_last_sample_seconds{source="refund"} < 120)
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: Refund failed or remained past its retry deadline
+          runbook: docs/BE/incident-runbook.md#refund
+
+      - alert: LakOutboxBacklog
+        expr: ((lak_outbox_oldest_seconds{job="lak"} > 120) or (lak_outbox_dead_letter{job="lak"} > 0)) and on (instance, job) (time() - lak_ops_last_sample_seconds{source="outbox"} < 120)
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: Outbox has work older than two minutes or dead letters
+          runbook: docs/BE/incident-runbook.md#outbox
+
+      - alert: LakAlertDeliveryFailed
+        expr: (up{job="alertmanager"} == 0) or (increase(alertmanager_notifications_failed_total{job="alertmanager"}[5m]) > 0)
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: Alert delivery is unavailable or is returning errors
+          runbook: docs/BE/incident-runbook.md#alerting

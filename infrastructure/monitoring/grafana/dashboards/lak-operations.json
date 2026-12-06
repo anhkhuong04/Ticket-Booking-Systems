@@ -1,0 +1,332 @@
+{
+  "uid": "lak-operations",
+  "title": "LAK Operations",
+  "tags": [
+    "LAK",
+    "operations"
+  ],
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Backend and dependencies",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lak-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"lak\"}",
+          "legendFormat": "Backend scrape",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (dependency) (increase(lak_dependency_health_checks_total{job=\"lak\",status=\"down\"}[1m]))",
+          "legendFormat": "Readiness failures",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Seat holds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lak-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lak_hold_active",
+          "legendFormat": "Active",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "lak_hold_overdue",
+          "legendFormat": "Past expiry",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "increase(lak_hold_expired_total[15m])",
+          "legendFormat": "Expired in last 15m",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Hold expiry and payment success",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lak-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(lak_hold_expired_total[15m])) / (sum(increase(lak_hold_total[15m])) > 0)",
+          "legendFormat": "Hold expiry / creations",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(lak_payment_confirmed_total[15m])) / (sum(increase(lak_payment_total[15m])) > 0)",
+          "legendFormat": "Confirmed / created payments",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Payments and callbacks",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lak-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lak_payment_awaiting_callback",
+          "legendFormat": "Awaiting callback",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "increase(lak_payment_late_total[5m])",
+          "legendFormat": "Verified late (5m)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "sum(increase(http_server_requests_seconds_count{job=\"lak\",uri=\"/api/payments/{provider}/webhook\",status=~\"[45]..\"}[5m]))",
+          "legendFormat": "Webhook failures (5m)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Refunds",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lak-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lak_refund_retrying",
+          "legendFormat": "Retrying",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "lak_refund_overdue",
+          "legendFormat": "Past retry deadline",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "lak_refund_failed",
+          "legendFormat": "Failed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Email and outbox",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lak-prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lak_outbox_pending",
+          "legendFormat": "Pending",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "lak_outbox_email_pending",
+          "legendFormat": "Email pending",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "lak_outbox_dead_letter",
+          "legendFormat": "Dead letter",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "sum(increase(lak_notification_email_deliveries_total{outcome=\"failed\"}[5m]))",
+          "legendFormat": "Email failures (5m)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Age of oldest outbox item",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "lak-prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "lak_outbox_oldest_seconds",
+          "legendFormat": "Oldest pending item",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "lak-prometheus"
+          }
+        }
+      ]
+    }
+  ]
+}

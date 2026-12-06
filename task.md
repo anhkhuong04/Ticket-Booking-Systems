@@ -1,8 +1,8 @@
 # LAK Movie Ticket Booking — Tiến độ và kế hoạch triển khai
 
-> Cập nhật: 2026-10-14. Đối chiếu `backend/src`, `frontend/src`, migration, test, CI và các tài liệu nghiệp vụ/kiến trúc/UI liên quan trong `docs`.
-> Phạm vi LAK-200 do người dùng chọn: quản trị voucher, điều kiện theo phim/rạp, tra cứu audit, breakdown báo cáo và xuất CSV.
-> Đã hoàn tất các task P0 nền và LAK-200.2–200.10 trên nhánh `feat/p0-voucher-audit-security` theo yêu cầu 2026-10-13. Nghiệm thu tổng thể (104/200.11) còn mở. `[x]` không thay cho nghiệm thu release.
+> Cập nhật ngày 2026-12-06 theo code tại `0b7733c` trên nhánh `feat/p0-voucher-audit-security`, migration V1–V31 và kết quả kiểm tra local.
+>
+> Luồng đặt vé sandbox đã triển khai đủ để demo local. MVP đang ở giai đoạn hoàn thiện và nghiệm thu. LAK-104 còn mở, cùng với các hạng mục triển khai, vận hành và kiểm tra trên trình duyệt.
 
 ## Quy ước và ràng buộc
 
@@ -10,8 +10,8 @@
 - Nguồn sự thật: `docs/BE/design-systems.md`; UI/UX: `docs/FE/ui-ux.md`; layout: `docs/FE/wireframes.md`; boundary: `docs/BE/backend-architecture.md`. Đề xuất trong plan chưa phải business rule đã chốt.
 - Giữ modular monolith; giao tiếp qua application interface/domain event, không gọi repository xuyên module. PostgreSQL quyết định transaction, locking và idempotency; Redis/WebSocket chỉ hỗ trợ.
 - Giữ hold 5 phút, grace period 2 phút, đóng bán trước giờ chiếu 5 phút, refund khách trước giờ chiếu ít nhất 45 phút. Checkout/preview không gia hạn hold; redirect không xác nhận payment; tiền trễ không phát vé.
-- Backend tính và snapshot giá/giảm giá; UUID, VND số nguyên, `Instant`/`Clock`, UTC khi lưu và `Asia/Ho_Chi_Minh` khi hiển thị. Không log/trả token, QR thô, secret, PII hoặc lỗi nội bộ.
-- Schema thay đổi bằng migration tiến tới; không sửa V1–V23 đã có. Giữ compatibility API hiện tại, update docs và test cùng thay đổi.
+- Backend tính và snapshot giá, giảm giá. Dùng UUID, VND số nguyên và `Instant`/`Clock`. Lưu UTC, hiển thị theo `Asia/Ho_Chi_Minh`. Chỉ trả QR theo contract cho chủ vé. Không ghi log token, QR thô, secret hoặc PII, và không trả lỗi nội bộ qua API.
+- Tạo migration mới sau V31 cho các thay đổi schema phát sinh. Giữ tương thích API hiện tại và cập nhật tài liệu, test khi contract thay đổi.
 - Mỗi task quan trọng có kiểm tra phù hợp và Conventional Commit riêng; chỉ stage file thuộc task, không push nếu chưa được yêu cầu.
 
 ## Tiến độ đã triển khai — rút gọn
@@ -25,16 +25,48 @@
 | [x] | LAK-040, 041, 042, 043, 044 | Price profile/rule, chống trùng lịch, snapshot suất/giá/ghế, API lịch chiếu, UI chọn suất và quản trị. |
 | [x] | LAK-050, 051, 052, 053 | Atomic seat hold, expiry/Redis/realtime, concurrency test, sơ đồ ghế/countdown. |
 | [x] | LAK-061, 062, 063, 064 | Checkout idempotent, tổng tiền snapshot, voucher cơ bản, nền phát hành một ticket/booking. |
-| [x] | LAK-070, 071, 072, 073, 074 | Payment sandbox, webhook xác minh/idempotent, deadline/reconciliation, payment result và refund tiền trễ. |
-| [x] | LAK-080, 081, 082, 083 | API vé, vé/lịch sử khách, email/resend, scanner có role/cinema scope. |
+| [x] | LAK-070, 071, 072, 073, 074 | Thanh toán và hoàn tiền sandbox, webhook có xác minh và idempotency, xử lý deadline và tiền đến trễ. Đối soát với nhà cung cấp thật còn mở. |
+| [x] | LAK-080, 081, 082, 083 | API vé, vé/lịch sử khách, email/resend và scanner S01 có role/cinema scope. Hai màn S02 và S03 còn mở. |
 | [x] | LAK-089, 090, 091, 092, 093 | Hủy suất/refund toàn booking, UI refund, vận hành admin; dashboard summary/daily/top movies/alerts. Reports chi tiết bổ sung tại LAK-200.8–200.10. |
 | [x] | LAK-200.0–200.10 | Voucher theo phim/rạp, preview/quota lifecycle, audit theo scope và báo cáo/CSV đầy đủ filter. LAK-200.11 đang nghiệm thu bên dưới. |
-| [x] | LAK-101 | `RevenueJourneyE2EIT` kiểm thử hành trình qua API; frontend có test component. Chưa có bằng chứng browser E2E đầy đủ. |
+| [x] | LAK-100 | Production guard, kiểm tra quyền database runtime, giới hạn request, kiểm tra tải media qua backend và kiểm thử bảo mật tự động. Smoke trên staging thuộc LAK-104. |
+| [x] | LAK-101 | `RevenueJourneyE2EIT` kiểm thử hành trình qua API và frontend có test component. Browser E2E còn mở trong LAK-104. |
 | [x] | LAK-210.0 | Nền manager/nhân viên và seed 34 tỉnh/thành; có phòng/ghế, lịch chiếu/giá/voucher và tài khoản demo; giữ dữ liệu lịch sử khi nâng cấp. |
+| [x] | LAK-211.1–211.4a | Hoàn thiện giao diện quản trị, CRUD hồ sơ nhân sự, tạo rạp kèm manager, tra cứu giao dịch và kiểm tra tự động. Nghiệm thu trên trình duyệt còn mở ở 211.4b. |
 
-Source còn có customer profile/billing, movie credits, i18n Việt/Anh và home banner có version/soft archive (migration đến V23); đây là phần bổ sung ngoài danh sách task cũ.
+Các commit 01–02/12 bổ sung màn xác nhận thanh toán sandbox local (`33e92fb`), blog điện ảnh công khai và quản trị (Flyway V30–V31), cùng cải tiến trang chủ, banner, tìm phim và chọn suất nhanh. Code cũng có hồ sơ khách, thông tin xuất hóa đơn, movie credits và giao diện Việt/Anh.
 
-## Cinema Detail + Staff Management — phạm vi mới 2026-10-14
+## Kết quả kiểm tra ngày 2026-12-06
+
+| Kiểm tra | Kết quả local |
+| --- | --- |
+| `cmd.exe /c mvnw.cmd verify` trong `backend` | **289 test đạt** gồm 61 unit, 197 integration và 31 concurrency. Không có test lỗi hoặc bỏ qua. |
+| `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` trong `frontend` | Đều đạt. **108 test / 41 file**. Còn 2 cảnh báo lint và cảnh báo chunk JS khoảng 785 kB trước gzip. Bản build lấy asset từ workspace hiện tại. |
+| `python scripts/verify-acceptance-csv.py` | 3 CSV phản hồi HTTP qua kiểm tra bằng parser độc lập. |
+
+Kết quả trên ghi nhận test local. CI trên commit ứng viên, browser E2E, mở CSV bằng ứng dụng bảng tính, triển khai staging/production và giao dịch qua nhà cung cấp thật vẫn cần xác minh.
+
+## Kế hoạch hoàn thiện MVP theo thứ tự ưu tiên
+
+Mốc trước mắt là **release candidate chạy trên staging với thanh toán sandbox** theo [phạm vi Core MVP](docs/BE/design-systems.md#15-lộ-trình-phát-triển). Nếu đợt phát hành sẽ bán vé thu tiền thật, cần đạt thêm các điều kiện thanh toán bên dưới trước khi mở bán.
+
+1. [ ] **P0 — Khắc phục thiếu asset khi dựng từ Git (LAK-104).** Đồng bộ asset và đường dẫn trang đăng nhập. `AuthPages.tsx` trỏ tới `/posters/now_showing/bg-login.png`, còn commit hiện tại chỉ theo dõi ảnh ở `/posters/bg-login.png`. Tiêu chí đạt là dựng từ checkout sạch, chạy `.\scripts\dev.ps1 verify` và xác nhận trình duyệt tải được ảnh ở URL đã phát hành.
+2. [ ] **P1 — Docker hóa và dựng staging (LAK-102).** Compose hiện chạy PostgreSQL và Redis. Thêm image frontend/backend chạy non-root, readiness, cấu hình TLS và profile triển khai với secret từ môi trường và tài khoản database runtime riêng với Flyway. Tiêu chí đạt là triển khai được một bản dựng theo commit, chạy migration trên database rỗng và bản sao dữ liệu cũ, rồi diễn tập backup, restore và rollback trên staging. Đối chiếu lịch sử đặt vé, thanh toán, hoàn tiền và audit sau nâng cấp. [Cấu hình vận hành](docs/BE/operations-configuration.md)
+3. [ ] **P1 — Khép các luồng UI và nghiệm thu trình duyệt (LAK-104, LAK-200.11, LAK-211.4b).** Làm S02 tra cứu bằng mã vé hoặc mã booking trước, sau đó làm S03 lịch sử quét theo [UI/UX](docs/FE/ui-ux.md#12-staff-screen-specifications) và [wireframe](docs/FE/wireframes.md#22-s02--manual-ticket-lookup). Kiểm tra quyền và phạm vi rạp cho tra cứu, xác thực và lịch sử. Dùng fixture `TICKET_STAFF` có assignment để nghiệm thu, giữ contract hồ sơ `cinema_staff` không đăng nhập.
+   - Chạy browser E2E trên staging cho hành trình đăng nhập → chọn suất/ghế → voucher → checkout sandbox → vé QR → soát vé. Kiểm tra thêm xung đột ghế, hết hạn, mất mạng/retry và hoàn tiền. Tiền đến trễ không phát vé. Chạy luồng mô phỏng trong sandbox cô lập và dùng webhook sandbox có chữ ký từ fixture nếu staging chạy profile `prod`.
+   - Nghiệm thu thao tác quản trị bằng desktop/mobile, bàn phím và zoom. Kiểm tra admin/manager đúng scope, đường dẫn tải CSV thật và mở CSV bằng Excel hoặc LibreOffice. Lưu kết quả theo [checklist LAK-200.11](docs/BE/voucher-audit-reporting-acceptance.md#nghiệm-thu-giao-diện-và-spreadsheet-thực-tế) và [LAK-211.4b](docs/FE/admin-ux-acceptance.md#browser-cần-nghiệm-thu-trực-tiếp).
+4. [ ] **P1 — Bổ sung giám sát và runbook (LAK-103).** Dùng health/metrics hiện có để theo dõi hold hết hạn, payment/webhook lỗi hoặc đến trễ, refund retry và email/outbox tồn đọng. Viết bước kiểm tra, khôi phục và xác nhận sau sự cố. Tiêu chí đạt là cảnh báo thực sự đến kênh trực vận hành và runbook được diễn tập trên staging ít nhất cho một lỗi phụ thuộc và một giao dịch cần đối soát.
+5. [ ] **P0 — Chốt release candidate (LAK-104).** CI phải đạt trên đúng commit được dựng để nghiệm thu migration, browser E2E, smoke phân quyền và rollback. Dùng profile `prod` để xác minh cấu hình TLS, quyền database và route mô phỏng đã tắt. Kiểm tra thêm email hoặc Cloudinary với tài khoản thật nếu dùng các tích hợp đó khi phát hành. Ghi lại phiên bản bản dựng, kết quả và lỗi còn mở. Chỉ đóng LAK-104 khi đạt tiêu chí các bước trên và đã xử lý các lỗi chặn phát hành.
+
+Có thể chuẩn bị test UI, dashboard và runbook trong lúc dựng staging. Nghiệm thu tích hợp và diễn tập vận hành dùng bản dựng staging của bước 2.
+
+### Điều kiện mở bán thu tiền thật · P0
+
+- [ ] Chốt nhà cung cấp và môi trường kiểm thử trước khi tích hợp. Checkout hiện mặc định `sandbox` và backend chỉ có adapter sandbox cho payment/refund. Khi mục tiêu là mở bán, bắt đầu luồng tích hợp này song song với LAK-102.
+- [ ] Kiểm chứng tạo giao dịch, webhook xác minh chữ ký, số tiền và VND, cùng hoàn tiền qua nhà cung cấp được chọn. Đưa kết quả đối soát đã xác minh vào cùng luồng cập nhật giao dịch idempotent. Hiện `reconcilePendingPayments` gọi adapter nhưng chưa áp dụng kết quả trả về. Áp dụng deadline và quy tắc phát hành vé trong đặc tả. Xác nhận route mô phỏng đã tắt trong production. [Luồng nghiệp vụ](docs/BE/design-systems.md#6-luồng-nghiệp-vụ-cốt-lõi)
+- [ ] Trên staging, kiểm chứng giao dịch thành công, callback trùng hoặc thiếu, thanh toán đến trễ, retry hoàn tiền và khớp sổ giữa hệ thống với nhà cung cấp. Trước khi mở bán, xác nhận cấu hình production, giao dịch kiểm thử và phương án ngừng nhận giao dịch khi sự cố xảy ra. Nghiệm thu thiết bị soát vé và tài khoản được phép theo phạm vi từng rạp.
+
+## Cinema Detail và quản lý nhân sự — đợt triển khai tháng 10/2026
 
 **Contract đã chốt:** mỗi chi nhánh có một tài khoản Cinema Manager, chỉ quản lý chi nhánh đó. Nhân viên khác chỉ có hồ sơ nhân sự, không cấp tài khoản đăng nhập.
 
@@ -56,20 +88,9 @@ Source còn có customer profile/billing, movie credits, i18n Việt/Anh và hom
 - [x] **211.2 — Component và thị giác:** page header/gutter, bảng/pagination, button/status/form, contrast; focus dialog và menu mobile, skeleton và responsive. Sidebar nhả focus/scroll khi chuyển desktop; biểu đồ âm/dương chung mốc 0.
 - [x] **211.3 — Màn hình:** Cinema Detail và CRUD hồ sơ nhân sự theo chi nhánh; một manager/chi nhánh khi tạo rạp; sơ đồ ghế trực quan với restriction; form bảng giá và preview giá do server quyết định; tra cứu giao dịch chi tiết. V29 thêm version; tạo rạp kèm manager là một transaction, credentials được che khỏi debug rendering.
 - [x] **211.4a — Kiểm tra tự động/local:** root `scripts/dev.ps1 verify` exit 0: **60 unit + 194 integration + 31 concurrency = 285 BE**, **98 test/39 file FE**, lint/typecheck/build đạt. Sau sửa fallback array, lint lại exit 0, còn 7 warning cũ; Vite còn warning bundle 754 kB. Targeted cuối 6 unit + 25 IT đạt; local V28→V29 giữ fingerprint 8 bảng lịch sử. HTTP smoke admin/manager/customer, branch/staff/layout/pricing/preview/detail/scope đạt.
-- [ ] **211.4b — Browser:** nghiệm thu trực tiếp desktop/mobile 375/768/1024/1280, zoom 200% và keyboard. Inventory tiếp tục `apps=[]/browsers=[]`, IAB không khả dụng; user đã chọn kết nối nhưng chưa có browser điều khiển. Không coi component test/HTTP là nghiệm thu hiển thị. Checklist và bằng chứng: `docs/FE/admin-ux-acceptance.md`. Không đóng LAK-200.11/umbrella cũ.
+- [ ] **211.4b — Browser.** Nghiệm thu desktop/mobile tại 375/768/1024/1280 px, zoom 200% và bàn phím theo bước 3 của kế hoạch phát hành. [Checklist nghiệm thu quản trị](docs/FE/admin-ux-acceptance.md)
 
-Tạo commit tính năng sau kiểm tra; giữ thay đổi poster/assets sẵn có của người dùng ngoài commit. Local mới đang chạy ở 5173/8081; vẫn 34 rạp ACTIVE, 34 manager và 136 hồ sơ không đăng nhập.
-
-## Các task MVP còn mở
-
-- [x] **LAK-100 · P0 — Security hardening:** đã sửa các findings review; verify BE 49 unit + 120 IT/concurrency, FE lint/typecheck/42 test/build đạt. Production guard, upload qua backend, rate limit fail closed và dependency patches; actual deploy/provider-account checks thuộc nghiệm thu release.
-- [ ] **LAK-102 · P1 — Docker hóa và triển khai:** hiện Compose mới chạy PostgreSQL/Redis; cần image frontend/backend non-root, readiness, migration/rollback và backup/restore. Phụ thuộc LAK-101.
-- [ ] **LAK-103 · P1 — Monitoring/runbook:** có health/metrics nền; còn dashboard/cảnh báo hold/payment/refund/outbox và hướng dẫn xử lý sự cố. Phụ thuộc LAK-014, 102.
-- [ ] **LAK-104 · P0 — Release candidate:** CI, migration rỗng/nâng cấp, browser E2E, responsive/accessibility/security smoke và rollback. Phụ thuộc LAK-100, 102, 103.
-
-**Ưu tiên lập kế hoạch hiện tại:** LAK-200. Các task release ở trên vẫn còn mở; LAK-200 không chứng minh MVP đã sẵn sàng production.
-
-## LAK-200 · P2 — Voucher và audit/reporting chuyên sâu: implementation plan
+## LAK-200 · P2 — Lịch sử triển khai voucher, audit và reporting
 
 - [ ] **LAK-200 — Hoàn thành các task 200.0–200.11 và đạt nghiệm thu bên dưới.**
 
@@ -83,7 +104,7 @@ Tạo commit tính năng sau kiểm tra; giữ thay đổi poster/assets sẵn c
 
 **Spec:** baseline trong `docs/BE/design-systems.md` §§6–11, 13; `docs/FE/ui-ux.md` C09/A01/A10/A12 và wireframe tương ứng. LAK-200.0 bổ sung/chốt spec còn thiếu trước code; task phía sau phụ thuộc spec đó.
 
-### Baseline trước đợt P0 — hiện trạng và khoảng trống
+### Hiện trạng trước đợt P0
 
 | Phần | Source hiện có | Khoảng trống cần giải quyết |
 | --- | --- | --- |
@@ -209,10 +230,8 @@ Tạo commit tính năng sau kiểm tra; giữ thay đổi poster/assets sẵn c
 - [x] `RevenueJourneyE2EIT`: SA tạo phim/rạp/phòng/ghế/suất/voucher qua HTTP → preview không giữ quota/gia hạn → checkout/webhook/refund retry → một redemption/ticket/refund → report/audit/CSV. Scope list/detail/export và requestId được đối chiếu; unpaid/late không có vé VALID. Late SUCCESS vẫn là financial fact theo contract, không là ghế SOLD.
 - [x] `VoucherAuditReportingMigrationIT`: schema rỗng và V23 có đủ voucher/redemption/audit/payment/refund/ticket; so sánh nội dung 17 bảng và snapshot trước/sau, không backfill log cũ; validate checksum, trigger/constraint/index. Fixture dùng schema UUID/TRUNCATE test owner, không tắt trigger.
 - [x] `ReportingAuditJourney.test.tsx`: ghép page/API/CSV adapter thật, thay HTTP/download; Reports → audit/detail, giờ Việt Nam/net âm, keyboard/focus, export đầy đủ filter, JSON lỗi không tải file và retry giữ predicate. Thêm `scripts/verify-acceptance-csv.py` để đọc ba response CSV thực độc lập.
-- [ ] Chạy bộ kiểm tra chung bên dưới; nghiệm thu desktop/mobile, keyboard, input validation, UTC/Việt Nam, CSV mở được bằng spreadsheet và lỗi mạng/retry. Browser E2E thực tế vẫn cần bổ sung khi tool hiện có chưa bao phủ.
-- [ ] Ghi lệnh/kết quả/hạn chế, review diff, chỉ đánh dấu umbrella LAK-200 khi tất cả task đạt; commit `test: cover voucher audit and reporting journeys`.
-- **Đã đạt ngày 2026-10-14:** `.\scripts\dev.ps1 verify` exit 0 — 56 unit + 166 integration + 22 concurrency BE, 84 test FE; lint/typecheck/build đạt. `python scripts/verify-acceptance-csv.py` exit 0, ba artifact đúng encoding/cột/dòng/signed money/allowlist. Bộ test và bằng chứng tự động được commit riêng; checkbox nghiệm thu tổng thể vẫn mở.
-- **Bằng chứng/checklist:** `docs/BE/voucher-audit-reporting-acceptance.md`. Nghiệm thu browser/spreadsheet thực tế đang chờ công cụ: native pipe không có, browser inventory rỗng; đã đề xuất Opera Browser Connector nhưng chưa xác nhận kết nối. Không đánh dấu hoàn tất 200.11/umbrella bằng component test hoặc CSV parser.
+- [x] Bộ test hành trình tự động đã có commit `14abe76`. Ngày 06/12, chạy lại verify backend, lint/typecheck/test/build frontend và parser cho ba CSV HTTP, đều đạt.
+- [ ] Nghiệm thu desktop/mobile, bàn phím, validation, múi giờ Việt Nam và lỗi mạng/retry. Mở CSV tải từ trình duyệt bằng Excel hoặc LibreOffice. Ghi lại kết quả trước khi đóng LAK-200.11 và LAK-200. [Checklist nghiệm thu](docs/BE/voucher-audit-reporting-acceptance.md)
 
 ### Kiểm tra bắt buộc khi triển khai
 
@@ -220,16 +239,16 @@ Tạo commit tính năng sau kiểm tra; giữ thay đổi poster/assets sẵn c
 - Với mỗi task code: viết test hành vi trước, chạy targeted để xác nhận lỗi mới, implement rồi chạy lại đạt. Trong `backend`, dùng `cmd /c mvnw.cmd -Dtest=ArchitectureTests test` cho boundary/unit; integration dùng `cmd /c mvnw.cmd "-Dit.test=AuditLogWriterIT" verify` (đổi tên/danh sách test theo task); concurrency chạy qua execution Failsafe đã cấu hình.
 - Trước nghiệm thu: từ root chạy `.\scripts\dev.ps1 verify` (Docker hoạt động): backend verify gồm compile/unit/integration/concurrency; frontend lint/typecheck/test/build. FE targeted: `npm.cmd test -- src/features/admin/AdminVouchersPage.test.tsx` trong frontend, thay file theo task.
 - Review trọng điểm: preview thành công nhưng checkout mất quota; update/restore/redeem cạnh tranh; log UNKNOWN/global bị lộ cho manager; refund khác kỳ/tiền trễ/một ticket nhiều ghế; CSV formula/giới hạn/PII. Mỗi điểm đã gắn test ở task sở hữu.
-- Không dùng việc đọc source để tuyên bố CI/test pass. Kiểm tra thực tế, báo phần chưa xác minh; release vẫn phụ thuộc LAK-100–104.
+- Ghi nhận kết quả CI/test thực tế và phần chưa xác minh. Điều kiện phát hành nằm ở kế hoạch LAK-104 phía trên.
 
-## Backlog chưa đưa vào đợt LAK-200
+## Backlog sau MVP
 
-- [ ] **LAK-201 · P2 — Reconciliation/refund và cảnh báo vận hành nâng cao:** payment/refund retry nền đã có; phần mở rộng là tự động phát hiện sai lệch, xử lý/alert và runbook, không lặp lại LAK-072/074.
+- [ ] **LAK-201 · P2 — Mở rộng đối soát và xử lý sai lệch.** Tự động phát hiện và xử lý sai lệch ngoài phạm vi retry, cảnh báo và đối soát tối thiểu đã nêu cho phát hành.
 - [ ] **LAK-300 · P3 — Thành viên/tích điểm, combo, SMS và giá theo đối tượng.**
 - [ ] **LAK-301 · P3 — Chuyển nhượng vé và scanner offline có đồng bộ.**
 - [ ] **LAK-302 · P3 — Multi-brand chỉ khi có yêu cầu kinh doanh thực tế.**
 
-## Bằng chứng triển khai đến 2026-10-14
+## Bằng chứng lịch sử đến 2026-10-14
 
 - LAK-200.11 tự động: root `scripts/dev.ps1 verify` đạt 244 test BE và 84 test FE, exit 0; CSV parser độc lập đạt ba artifact HTTP. E2E có admin CRUD → preview/checkout/webhook/refund retry → report/audit/export, scope và tracing; migration V23 giữ nguyên 17 bảng lịch sử. Chi tiết/checklist tại `docs/BE/voucher-audit-reporting-acceptance.md`.
 - Local UI/health đã chạy ở 5173/8081, cả hai HTTP 200. Computer Use vẫn thiếu native pipe; in-app browser/Chrome không khả dụng và không document session/engine spreadsheet. User đã chọn kết nối công cụ; Opera Browser Connector chưa được xác nhận kết nối. 200.11 và umbrella chưa hoàn tất trước nghiệm thu browser/spreadsheet thực tế.

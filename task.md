@@ -2,7 +2,7 @@
 
 > Cập nhật ngày 2026-12-06 theo code tại `0b7733c` trên nhánh `feat/p0-voucher-audit-security`, migration V1–V31 và kết quả kiểm tra local.
 >
-> Luồng đặt vé sandbox đã triển khai đủ để demo local. MVP đang ở giai đoạn hoàn thiện và nghiệm thu. LAK-104 còn mở, cùng với các hạng mục triển khai, vận hành và kiểm tra trên trình duyệt.
+> Release candidate cho MVP sandbox `rc-20261206.2` đã qua nghiệm thu kỹ thuật và đang chạy trên staging. LAK-104 còn mở cho đến khi xác nhận chuyển phát cảnh báo tới kênh trực chính thức của LAK-103.
 
 ## Quy ước và ràng buộc
 
@@ -44,7 +44,7 @@ Các commit 01–02/12 bổ sung màn xác nhận thanh toán sandbox local (`33
 | `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` trong `frontend` | Đều đạt. **108 test / 41 file**. Còn 2 cảnh báo lint và cảnh báo chunk JS khoảng 785 kB trước gzip. Bản build lấy asset từ workspace hiện tại. |
 | `python scripts/verify-acceptance-csv.py` | 3 CSV phản hồi HTTP qua kiểm tra bằng parser độc lập. |
 
-Kết quả trên ghi nhận test local. CI trên commit ứng viên, browser E2E, mở CSV bằng ứng dụng bảng tính, triển khai staging/production và giao dịch qua nhà cung cấp thật vẫn cần xác minh.
+Kết quả trên là mốc kiểm tra local trước release candidate. Kết quả CI, browser E2E và triển khai staging trên đúng commit ứng viên nằm ở bước 5. Các yêu cầu để mở bán thu tiền thật nằm ở phần bên dưới.
 
 ## Kế hoạch hoàn thiện MVP theo thứ tự ưu tiên
 
@@ -67,6 +67,13 @@ Mốc trước mắt là **release candidate chạy trên staging với thanh to
    - `./scripts/dev.ps1 verify` đạt với 291 test backend, 111 test frontend, lint, typecheck và build. `promtool check config` và `amtool check-config` đều đạt.
    - Để đóng LAK-103, kết nối webhook của kênh trực chính thức đã được phê duyệt và xác nhận kênh nhận cảnh báo.
 5. [ ] **P0 — Chốt release candidate (LAK-104).** CI phải đạt trên đúng commit được dựng để nghiệm thu migration, browser E2E, smoke phân quyền và rollback. Dùng profile `prod` để xác minh cấu hình TLS, quyền database và route mô phỏng đã tắt. Kiểm tra thêm email hoặc Cloudinary với tài khoản thật nếu dùng các tích hợp đó khi phát hành. Ghi lại phiên bản bản dựng, kết quả và lỗi còn mở. Chỉ đóng LAK-104 khi đạt tiêu chí các bước trên và đã xử lý các lỗi chặn phát hành.
+
+   - Bản ứng viên sandbox `rc-20261206.2` trỏ tới `6b4b37418b532038a8a76fa1f5ac5817c71b0d14`. Cả hai job Backend và Frontend đều đạt trên SHA này. `./scripts/dev.ps1 verify` trên checkout của cùng SHA đạt với 292 test backend, 111 test frontend, lint, typecheck và build. [GitHub Actions](https://github.com/anhkhuong04/Ticket-Booking-Systems/actions/runs/47656732789)
+   - Bản `rc-20261206.1` phát hiện route mô phỏng đã tắt nhưng trả 500 và frontend có cảnh báo phụ thuộc. RC2 trả `404 ROUTE_NOT_FOUND` cho GET/POST mô phỏng trên `prod`. `npm audit` và `npm audit --omit=dev` báo 0 phát hiện.
+   - Staging cô lập chạy đúng SHA trên profile `prod`. Flyway chạy đủ V1–V31 với DB trống. Nâng V23→V31 giữ fingerprint của 17 bảng. Restore V31 và restore V23 rồi nâng lại đều khớp dữ liệu đối chiếu. HTTPS xác thực bằng CA staging, có HSTS và cookie `Secure`. Role `lak_runtime` ghi được audit và bị từ chối các quyền sửa/xóa audit hoặc cập nhật lịch sử Flyway.
+   - Chrome đi qua chọn ghế, checkout, webhook sandbox đã ký gửi lại hai lần và hiển thị đúng một vé QR. S02/S03 trên màn hình 375 px xác nhận cửa sổ soát, vé đã sử dụng và một lượt quét. Khách và nhân viên bị chặn khỏi API quản trị. Nhân viên và quản lý bị chặn ngoài phạm vi rạp, quản trị hệ thống truy cập được cả hai rạp. Chrome tải CSV doanh thu có dữ liệu và parser xác nhận đủ 14 cột.
+   - Staging chính tại `https://localhost:18443` chạy `lak-backend:rc-6b4b374` và `lak-frontend:rc-6b4b374`. Diễn tập rollback lấy lại đúng cặp image của RC1 rồi triển khai lại đúng cặp image RC2. Readiness và `/login` qua HTTPS đạt mỗi lần. Schema V31, container PostgreSQL/Redis và fingerprint của 5 bảng booking/payment/ticket/refund/audit giữ nguyên.
+   - Để đóng LAK-104, xác nhận chuyển phát tới kênh trực chính thức theo LAK-103. Staging của RC này dùng thanh toán sandbox. Email và Cloudinary cần nghiệm thu với tài khoản thật nếu được bật khi phát hành.
 
 Có thể chuẩn bị test UI, dashboard và runbook trong lúc dựng staging. Nghiệm thu tích hợp và diễn tập vận hành dùng bản dựng staging của bước 2.
 

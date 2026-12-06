@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class GlobalApiExceptionHandler {
@@ -75,6 +77,11 @@ public class GlobalApiExceptionHandler {
 	})
 	ResponseEntity<ApiErrorResponse> handleBadRequest(Exception exception, HttpServletRequest request) {
 		return response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", GENERIC_BAD_REQUEST, request, List.of());
+	}
+
+	@ExceptionHandler({NoHandlerFoundException.class, NoResourceFoundException.class})
+	ResponseEntity<ApiErrorResponse> handleMissingRoute(HttpServletRequest request) {
+		return response(HttpStatus.NOT_FOUND, "ROUTE_NOT_FOUND", "The requested route does not exist", request, List.of());
 	}
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

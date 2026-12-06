@@ -26,6 +26,7 @@ import org.slf4j.LoggerFactory;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -35,6 +36,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 class GlobalApiExceptionHandlerTests {
 
@@ -64,6 +66,17 @@ class GlobalApiExceptionHandlerTests {
 				.andExpect(jsonPath("$.path").value("/test/errors/" + errorType))
 				.andExpect(jsonPath("$.requestId").value("request-123"))
 				.andExpect(jsonPath("$.violations").isEmpty());
+	}
+
+	@Test
+	void returnsNotFoundWhenNeitherControllerNorResourceMatches() throws Exception {
+		mockMvc.perform(get("/api/payments/sandbox/00000000-0000-0000-0000-000000000001/simulation"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("ROUTE_NOT_FOUND"));
+		mockMvc.perform(get("/test/errors/missing-resource"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.code").value("ROUTE_NOT_FOUND"))
+				.andExpect(jsonPath("$.message").value("The requested route does not exist"));
 	}
 
 	@Test
@@ -141,6 +154,11 @@ class GlobalApiExceptionHandlerTests {
 	@RestController
 	@RequestMapping("/test/errors")
 	static class ErrorTestController {
+
+		@GetMapping("/missing-resource")
+		void missingResource() throws NoResourceFoundException {
+			throw new NoResourceFoundException(HttpMethod.GET, "/test/errors/missing-resource", "private resource path");
+		}
 
 		@GetMapping("/{errorType}")
 		void applicationError(@PathVariable String errorType) {

@@ -516,7 +516,7 @@ The API never deletes a showtime or changes its snapped prices/seats.
 | `POST` | `/api/bookings/{id}/refunds` |
 | `GET` | `/api/refunds/{id}` |
 
-Route mô phỏng được bật mặc định trong profile local và bị vô hiệu trong profile prod. GET trả trạng thái giao dịch của khách sở hữu. POST chỉ nhận ID từ URL, trả `204` khi xác nhận hoặc replay giao dịch đã xác nhận. Backend dựng sự kiện từ payment đã lưu và ký bằng secret phía server. Sự kiện đi qua cùng bước xác minh chữ ký, đối chiếu số tiền và xử lý giao dịch như webhook. Giao dịch hết hạn trả `410`.
+Route mô phỏng được bật mặc định trong profile local và bị vô hiệu trong profile prod. Khi route bị vô hiệu, yêu cầu đi qua kiểm tra bảo mật nhận `404 ROUTE_NOT_FOUND`. Khi route được bật, GET trả trạng thái giao dịch của khách sở hữu. POST chỉ nhận ID từ URL, trả `204` khi xác nhận hoặc replay giao dịch đã xác nhận. Backend dựng sự kiện từ payment đã lưu và ký bằng secret phía server. Sự kiện đi qua cùng bước xác minh chữ ký, đối chiếu số tiền và xử lý giao dịch như webhook. Giao dịch hết hạn trả `410`.
 
 ### Ticket
 

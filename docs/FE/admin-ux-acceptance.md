@@ -32,7 +32,7 @@ Lượt tổng đầu phát hiện fixture E2E cũ cấp manager thứ hai cho c
 
 ## Browser cần nghiệm thu trực tiếp
 
-Browser hiện trả inventory rỗng và IAB không khả dụng. Người dùng đã chọn kết nối công cụ nhưng phiên hiện tại chưa có browser điều khiển. Component test/HTTP smoke không được coi là nghiệm thu hiển thị.
+Ở đợt 2026-10-14, browser trả inventory rỗng và IAB không khả dụng. Người dùng đã chọn kết nối công cụ nhưng phiên hiện tại chưa có browser điều khiển. Component test/HTTP smoke không được coi là nghiệm thu hiển thị.
 
 - [ ] Desktop 1280 và 1024: sidebar, tiêu đề/gutter, bảng sticky, scroll, dialog; dữ liệu dài và bảng nhiều cột.
 - [ ] Tablet 768 và mobile 375: menu/filter drawer, card một cột, bảng/sơ đồ cuộn trong vùng, nút 44px, không tràn toàn trang.
@@ -43,3 +43,9 @@ Browser hiện trả inventory rỗng và IAB không khả dụng. Người dùn
 - [ ] Network chậm/offline/retry, danh sách rỗng, trang cuối sau dữ liệu thay đổi; chi tiết đơn/audit và biểu đồ doanh thu âm.
 
 Nghiệm thu này tách khỏi LAK-200.11 về browser/spreadsheet của voucher/report/audit; không tự đóng checklist cũ.
+
+## Nghiệm thu staging ngày 2026-12-06
+
+- Chrome chạy trên staging HTTPS riêng, với fixture và tài khoản theo vai trò. Quản trị hệ thống mở được danh sách voucher, báo cáo và chi tiết audit. Manager chỉ thấy rạp được gán, truy cập dữ liệu nhân sự rạp khác trả 403.
+- Màn chi nhánh/nhân viên không tràn viewport tại 1280, 1024, 768 và 375 px. Manager tạo hồ sơ, xác nhận đổi trạng thái, gặp 409 khi hồ sơ được sửa ở phiên khác, giữ bản nháp và tải phiên bản mới. Bộ lọc báo cáo mobile và drawer chi tiết audit đóng bằng Escape và trả focus về nút mở. Tab/Shift+Tab giữ focus trong drawer. Kiểm tra thêm audit ở viewport hiệu dụng 640 px để đối chiếu reflow của trang 1280 px khi phóng 200%.
+- Form suất chiếu hiển thị preview giá ghi đè từ backend. Backend trả 409 khi tạo suất trùng phòng. Các ca chi tiết của sơ đồ ghế, trạng thái tải chậm và danh sách biên tiếp tục được theo dõi trong checklist release.

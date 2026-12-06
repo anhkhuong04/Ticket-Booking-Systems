@@ -15,6 +15,7 @@ import com.lak.moviebooking.common.application.error.ApplicationException;
 import com.lak.moviebooking.common.security.AuthenticatedPrincipal;
 import com.lak.moviebooking.ticketing.application.TicketValidation;
 import com.lak.moviebooking.ticketing.application.TicketValidator;
+import com.lak.moviebooking.ticketing.domain.TicketScanWindow;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,7 +48,7 @@ class JdbcTicketValidator implements TicketValidator {
         }
 
         Instant now = clock.instant();
-        if (!"SCHEDULED".equals(ticket.showtimeStatus()) || now.isBefore(ticket.startAt()) || !now.isBefore(ticket.endAt())) {
+        if (!TicketScanWindow.isOpen(ticket.showtimeStatus(), ticket.startAt(), ticket.endAt(), now)) {
             throw ApplicationException.businessRule("TICKET_SHOWTIME_UNAVAILABLE", "Ticket cannot be used at this time");
         }
         int updated = jdbcTemplate.update("""

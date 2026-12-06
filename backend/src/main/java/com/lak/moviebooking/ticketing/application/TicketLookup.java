@@ -8,6 +8,7 @@ import java.util.UUID;
 public record TicketLookup(
         UUID bookingOwnerId,
         UUID cinemaId,
+        boolean scannable,
         TicketDetailView ticket) {
 
     public record TicketDetailView(

@@ -1201,7 +1201,7 @@ Output:
 - seat;
 - cinema;
 - status;
-- scan action nếu valid.
+- thao tác xác thực riêng khi backend xác nhận vé hợp lệ và đang trong khung giờ soát vé.
 
 ---
 
@@ -1214,7 +1214,7 @@ Danh sách:
 - scanner;
 - result.
 
-Filter theo result và time range nếu cần.
+Lọc theo khoảng ngày Việt Nam, mặc định hôm nay. Lịch sử hiển thị mỗi lần quét thành công một dòng theo contract vé. Kết quả quét lại hoặc sai rạp được phản hồi ở màn soát vé.
 
 ---
 

@@ -7,5 +7,7 @@ public interface TicketQuery {
 
     TicketLookup findByCode(String ticketCode);
 
+    TicketLookup findByTicketOrBookingCode(String code);
+
     List<TicketBookingSummary> findBookingsForOwner(UUID userId);
 }

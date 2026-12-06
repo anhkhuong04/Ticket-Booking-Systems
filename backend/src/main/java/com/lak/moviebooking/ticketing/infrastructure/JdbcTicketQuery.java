@@ -11,6 +11,7 @@ import com.lak.moviebooking.common.application.error.ApplicationException;
 import com.lak.moviebooking.ticketing.application.TicketBookingSummary;
 import com.lak.moviebooking.ticketing.application.TicketLookup;
 import com.lak.moviebooking.ticketing.application.TicketQuery;
+import com.lak.moviebooking.ticketing.domain.TicketScanWindow;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -27,16 +28,26 @@ class JdbcTicketQuery implements TicketQuery {
 
     @Override
     public TicketLookup findByCode(String ticketCode) {
-        if (ticketCode == null || ticketCode.isBlank()) {
+        return findOne(ticketCode, false);
+    }
+
+    @Override
+    public TicketLookup findByTicketOrBookingCode(String code) {
+        return findOne(code, true);
+    }
+
+    private TicketLookup findOne(String code, boolean includeBooking) {
+        if (code == null || code.isBlank()) {
             throw ApplicationException.notFound("TICKET_NOT_FOUND", "Ticket was not found");
         }
+        String value = code.trim();
         TicketRow row = jdbcTemplate.query("""
                 SELECT ticket.id AS ticket_id,ticket.ticket_code,ticket.status AS ticket_status,ticket.issued_at,ticket.used_at,
                        booking.id AS booking_id,booking.booking_code,booking.status AS booking_status,booking.user_id,booking.created_at,
                        (SELECT payment.status FROM payments payment WHERE payment.booking_id=booking.id ORDER BY payment.created_at DESC LIMIT 1) AS payment_status,
                        (SELECT refund.status FROM refunds refund WHERE refund.booking_id=booking.id ORDER BY refund.created_at DESC LIMIT 1) AS refund_status,
                        movie.title AS movie_title,movie.poster_url,cinema.id AS cinema_id,cinema.name AS cinema_name,
-                       auditorium.name AS auditorium_name,showtime.start_at,showtime.status AS showtime_status,
+                       auditorium.name AS auditorium_name,showtime.start_at,showtime.end_at,showtime.status AS showtime_status,
                        FALSE AS can_resume_payment
                 FROM tickets ticket
                 JOIN bookings booking ON booking.id=ticket.booking_id
@@ -44,10 +55,13 @@ class JdbcTicketQuery implements TicketQuery {
                 JOIN movies movie ON movie.id=showtime.movie_id
                 JOIN auditoriums auditorium ON auditorium.id=showtime.auditorium_id
                 JOIN cinemas cinema ON cinema.id=auditorium.cinema_id
-                WHERE ticket.ticket_code=?
-                """, this::mapRow, ticketCode.trim()).stream().findFirst()
+                WHERE ticket.ticket_code=? OR (? AND booking.booking_code=?)
+                ORDER BY (ticket.ticket_code=?) DESC LIMIT 1
+                """, this::mapRow, value, includeBooking, value, value).stream().findFirst()
                 .orElseThrow(() -> ApplicationException.notFound("TICKET_NOT_FOUND", "Ticket was not found"));
-        return new TicketLookup(row.ownerId(), row.cinemaId(), detail(row));
+        boolean scannable = "VALID".equals(row.ticketStatus())
+                && TicketScanWindow.isOpen(row.showtimeStatus(), row.startAt(), row.endAt(), clock.instant());
+        return new TicketLookup(row.ownerId(), row.cinemaId(), scannable, detail(row));
     }
 
     @Override
@@ -58,7 +72,7 @@ class JdbcTicketQuery implements TicketQuery {
                        (SELECT payment.status FROM payments payment WHERE payment.booking_id=booking.id ORDER BY payment.created_at DESC LIMIT 1) AS payment_status,
                        (SELECT refund.status FROM refunds refund WHERE refund.booking_id=booking.id ORDER BY refund.created_at DESC LIMIT 1) AS refund_status,
                        movie.title AS movie_title,movie.poster_url,cinema.id AS cinema_id,cinema.name AS cinema_name,
-                       auditorium.name AS auditorium_name,showtime.start_at,showtime.status AS showtime_status,
+                       auditorium.name AS auditorium_name,showtime.start_at,showtime.end_at,showtime.status AS showtime_status,
                        (booking.status='PENDING_PAYMENT' AND booking.payment_deadline>? AND showtime.status='SCHEDULED'
                         AND COALESCE((SELECT payment.status FROM payments payment WHERE payment.booking_id=booking.id ORDER BY payment.created_at DESC LIMIT 1), 'NONE') IN ('NONE','FAILED','EXPIRED')) AS can_resume_payment
                 FROM bookings booking
@@ -99,12 +113,13 @@ class JdbcTicketQuery implements TicketQuery {
                 resultSet.getString("payment_status"), resultSet.getString("refund_status"), resultSet.getString("movie_title"), resultSet.getString("poster_url"),
                 resultSet.getObject("cinema_id", UUID.class), resultSet.getString("cinema_name"), resultSet.getString("auditorium_name"),
                 resultSet.getObject("start_at", OffsetDateTime.class).toInstant(),
-                resultSet.getString("showtime_status"), resultSet.getBoolean("can_resume_payment"));
+                resultSet.getObject("end_at", OffsetDateTime.class).toInstant(), resultSet.getString("showtime_status"),
+                resultSet.getBoolean("can_resume_payment"));
     }
 
     private record TicketRow(UUID ticketId, String ticketCode, String ticketStatus, Instant issuedAt, Instant usedAt,
                              UUID bookingId, String bookingCode, String bookingStatus, UUID ownerId, Instant createdAt,
                              String paymentStatus, String refundStatus, String movieTitle,
-                             String posterUrl, UUID cinemaId, String cinemaName, String auditoriumName, Instant startAt,
+                             String posterUrl, UUID cinemaId, String cinemaName, String auditoriumName, Instant startAt, Instant endAt,
                              String showtimeStatus, boolean canResumePayment) { }
 }

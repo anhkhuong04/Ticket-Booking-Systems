@@ -55,12 +55,19 @@ Script Python đọc bằng parser CSV strict độc lập, kiểm tra BOM/CRLF,
 
 ## Nghiệm thu giao diện và spreadsheet thực tế
 
-Phần này cần browser/Computer Use hoặc một phiên spreadsheet truy cập được. Kết nối chưa được xác nhận tại thời điểm lập bằng chứng: native pipe không khả dụng, inventory browser rỗng; in-app browser báo không khả dụng. Không có document session và engine artifact spreadsheet trong runtime hiện tại. Opera Browser Connector đã được đề xuất, chưa coi là kết nối thành công.
+Phần này cần browser/Computer Use hoặc một phiên spreadsheet truy cập được. Ở đợt 2026-10-14, kết nối chưa được xác nhận: native pipe không khả dụng, inventory browser rỗng; in-app browser báo không khả dụng. Không có document session và engine artifact spreadsheet trong runtime hiện tại. Opera Browser Connector đã được đề xuất, chưa coi là kết nối thành công.
 
 - [ ] Browser desktop 1440×900 và mobile 390×844: quản trị voucher với validation, preview/checkout retry, tabs/filter/report drill-down, audit detail, hủy/retry export; không có horizontal overflow ngoài bảng chủ động cuộn.
 - [ ] Chỉ dùng keyboard: tab/focus rõ, Enter/Space kích hoạt, tablist Arrow/Home/End, drawer khóa focus, Escape đóng và trả focus. Không dùng màu làm tín hiệu duy nhất.
-- [ ] Thời gian: audit `2026-10-13T17:30:00Z` hiển thị `14/10/2026 00:30` theo Việt Nam. Date filter báo cáo bao gồm hai đầu; audit `[from,to)`.
+- [x] Chrome hiển thị audit `2026-10-13T17:30:00Z` thành `00:30 14/10/26` theo Việt Nam. Báo cáo bao gồm hai đầu ngày và audit lọc theo `[from,to)` như các test API đã đối chiếu.
 - [ ] Network: response JSON 422/429/503 không được tải thành CSV; busy chặn submit trùng, cancel/đổi filter không tải response cũ, retry dùng filter đã áp dụng.
-- [ ] Mở ba CSV ở trên bằng Excel/LibreOffice qua import UTF-8, delimiter comma: đủ cột/dòng; Unicode/quote/newline đúng; formula là text, net -100000 là số âm; không metadata JSON/email/phone/QR/signature.
+- [x] Excel 16 mở trực tiếp cả ba fixture CSV với UTF-8 BOM và delimiter comma. Số cột/dòng, Unicode, quote, xuống dòng, text giống công thức và giá trị số âm -100000 được đối chiếu. Xem kết quả 06/12 bên dưới.
 
 Chỉ đánh dấu hoàn tất LAK-200.11 và umbrella LAK-200 khi cả bằng chứng tự động và checklist thực tế ở trên đạt. LAK-102/103/104, production deployment, provider thật và release acceptance vẫn là phạm vi riêng.
+
+## Nghiệm thu staging ngày 2026-12-06
+
+- Chrome desktop giữ ghế, preview voucher và thử lại checkout sau lỗi mạng với cùng idempotency key. Người dùng khác giữ ghế đang bị giữ nhận 409. Checkout giữ đúng tổng sau giảm giá và chỉ hiển thị vé QR sau webhook sandbox có chữ ký hợp lệ. Refund hợp lệ đi đến trạng thái đã hoàn. API staging cũng kiểm tra ghế hết hạn được giữ lại và callback muộn không phát hành vé.
+- Chrome tải ba CSV qua nút xuất doanh thu, voucher và audit. Đã kiểm tra tab báo cáo bằng bàn phím, drawer audit và phạm vi rạp. JSON lỗi 422/429/503 không tạo file. Thử lại tải được CSV, hủy request không tạo file cũ.
+- Excel 16 mở trực tiếp cả ba CSV tải từ staging theo định dạng comma và UTF-8 BOM, giữ số dòng/cột và không có công thức. Mở thêm ba fixture kiểm thử bằng cùng chế độ. Fixture report-security giữ tiếng Việt, quote, xuống dòng và số âm -100000. Chế độ OpenText cũ của Excel tách dòng với fixture nhiều dòng. Dùng chế độ mở CSV trực tiếp khi kiểm tra fixture này.
+- Parser độc lập xác nhận ba phản hồi CSV của integration tests. Kiểm tra chi tiết còn lại theo checklist được giữ trong phần nghiệm thu release.

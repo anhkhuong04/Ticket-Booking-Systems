@@ -524,6 +524,8 @@ Route mô phỏng được bật mặc định trong profile local và bị vô 
 |---|---|
 | `GET` | `/api/tickets/{code}` |
 | `POST` | `/api/tickets/validate` |
+| `POST` | `/api/staff/tickets/lookup` |
+| `GET` | `/api/staff/scans` |
 | `POST` | `/api/tickets/{id}/resend-email` |
 
 - `GET /api/me/bookings` returns only the authenticated account's booking and ticket history; its response never contains a QR payload, provider reference or provider payload. It includes customer-safe `createdAt`, payment/refund summaries, `showtimeStatus`, and `canResumePayment`. The last field is server-derived from the current booking deadline, scheduled showtime and latest payment state; clients must revalidate at checkout and never infer payment success from it.
@@ -531,6 +533,10 @@ Route mô phỏng được bật mặc định trong profile local và bị vô 
 - The QR payload is deterministically derived from the ticket code with a server signing secret and only its hash is stored. The client renders it only in component memory and must not use local storage, session storage, or a cache.
 - Issuing a ticket appends a `notification.email.requested` event in the same transaction. The ticket email contains ticket and showtime details but never the raw QR payload. `POST /api/tickets/{id}/resend-email` is owner-only and rate-limited per owner and ticket.
 - `POST /api/tickets/validate` accepts a QR payload or ticket code for `TICKET_STAFF` (or `SUPER_ADMIN`). The backend locks the ticket, enforces cinema scope and the active showtime window, and writes one successful `ticket_scan_logs` row. A replay returns `USED` with the first scan timestamp without changing the ticket or log.
+
+- Staff lookup accepts a ticket code or a booking code in `{code}`. It returns the ticket code, booking code, movie, showtime, auditorium, cinema, seat labels, ticket status and server-derived `scannable`. Lookup is read-only. Ticket validation rechecks scope, status and the showtime window.
+- Scan history accepts `from` / `to` as inclusive Vietnam dates (today by default), plus zero-based `page` and `size` (default 20, max 100). It lists successful scans from `ticket_scan_logs`, ordered newest first, with ticket code, scan time, scanner display name, cinema and result. Used replays and denials leave the successful scan history unchanged.
+- Both staff endpoints require `TICKET_STAFF` or `SUPER_ADMIN`. The server restricts assigned staff to their cinema scope. Responses omit raw QR, scanner email and booking-owner details.
 
 ### Góc điện ảnh
 

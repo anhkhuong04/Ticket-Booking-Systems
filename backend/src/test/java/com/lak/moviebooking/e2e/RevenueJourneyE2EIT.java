@@ -268,8 +268,24 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
         String qrPayload = ticket.path("qrPayload").asText();
         assertThat(qrPayload).isNotBlank().isNotEqualTo(ticketCode);
 
-        makeShowtimeScannable(fixture.showtimeId());
         String staffToken = staffToken(fixture.cinemaId());
+        String otherStaff = staffToken(fixture().cinemaId());
+        String lookupPath = "/api/staff/tickets/lookup";
+        String byBooking = "{\"code\":\"%s\"}".formatted(booking.path("bookingCode").asText());
+        mockMvc.perform(post(lookupPath).contentType(MediaType.APPLICATION_JSON).content(byBooking))
+                .andExpect(status().isUnauthorized());
+        postJson(lookupPath, customer.accessToken(), null, byBooking, 403);
+        postJson(lookupPath, otherStaff, null, byBooking, 403);
+        JsonNode beforeShowtime = postJson(lookupPath, staffToken, null, byBooking, 200);
+        assertThat(beforeShowtime.path("scannable").asBoolean()).isFalse();
+        assertThat(beforeShowtime.path("ticketCode").asText()).isEqualTo(ticketCode);
+        assertThat(beforeShowtime.has("qrPayload")).isFalse();
+        assertThat(getJson("/api/staff/scans", staffToken).path("totalElements").asLong()).isZero();
+
+        makeShowtimeScannable(fixture.showtimeId());
+        String byTicket = "{\"code\":\"%s\"}".formatted(ticketCode);
+        assertThat(postJson(lookupPath, staffToken, null, byTicket, 200).path("scannable").asBoolean()).isTrue();
+        assertThat(postJson(lookupPath, staffToken, null, byTicket, 200).path("status").asText()).isEqualTo("VALID");
         JsonNode firstScan = postJson("/api/tickets/validate", staffToken, null,
                 "{\"code\":\"%s\"}".formatted(qrPayload), 200);
         JsonNode replayScan = postJson("/api/tickets/validate", staffToken, null,
@@ -282,6 +298,21 @@ class RevenueJourneyE2EIT extends AbstractIntegrationTest {
                 WHERE ticket.ticket_code=?
                 """, Integer.class, ticketCode))
                 .isEqualTo(1);
+        var scanPage = getJson("/api/staff/scans", staffToken);
+        assertThat(scanPage.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(scanPage.path("content").get(0).path("ticketCode").asText()).isEqualTo(ticketCode);
+        assertThat(scanPage.path("content").get(0).path("scannerName").asText()).isNotBlank();
+        assertThat(scanPage.path("content").get(0).path("result").asText()).isEqualTo("VALID");
+        assertThat(getJson("/api/staff/scans", otherStaff).path("totalElements").asLong()).isZero();
+        assertThat(getJson("/api/staff/scans?page=1&size=1", staffToken).path("content").isEmpty()).isTrue();
+        var yesterday = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).minusDays(1);
+        assertThat(getJson("/api/staff/scans?from=" + yesterday + "&to=" + yesterday, staffToken)
+                .path("totalElements").asLong()).isZero();
+        mockMvc.perform(get("/api/staff/scans").header("Authorization", bearer(customer.accessToken())))
+                .andExpect(status().isForbidden());
+        JsonNode afterScan = postJson(lookupPath, staffToken, null, byBooking, 200);
+        assertThat(afterScan.path("status").asText()).isEqualTo("USED");
+        assertThat(afterScan.path("scannable").asBoolean()).isFalse();
     }
 
     @Test

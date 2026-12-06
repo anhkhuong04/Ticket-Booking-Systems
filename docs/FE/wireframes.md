@@ -1401,11 +1401,11 @@ Trên mobile bộ lọc xếp dọc trong form, không dùng drawer. Badge luôn
 ┌──────────────────────────────┐
 │ Lịch sử quét                 │
 ├──────────────────────────────┤
-│ [Hôm nay ▼] [Kết quả ▼]      │
+│ [Từ ngày] [Đến ngày] [Lọc]      │
 ├──────────────────────────────┤
 │ 19:54  LAK-X1  VALID         │
-│ 19:52  LAK-X2  USED          │
-│ 19:47  LAK-X3  WRONG CINEMA  │
+│ 19:52  LAK-X2  VALID          │
+│ 19:47  LAK-X3  VALID  │
 │ ...                          │
 └──────────────────────────────┘
 ```
